@@ -1,33 +1,44 @@
 #!/usr/bin/env bash
 
 API_HEALTH=(
-	"auth|Auth|http://auth:8000/api/auth/health"
-	"domain|Domain|http://domain:8011/api/domain/health"
-	"api-key|API keys|http://api-key:8012/api/api-key/health"
-	"webhook|Webhooks|http://webhook:8013/api/webhook/health"
-	"contacts|Contacts|http://contacts:8014/api/contacts/health"
-	"mail|Mail|http://mail:8015/api/mail/health"
-	"logs|Logs|http://logs:8016/api/logs/health"
-	"workflow|Workflows|http://workflow:8017/api/workflow/health"
-	"template|Templates|http://template:8019/api/template/health"
-	"campaigns|Campaigns|http://campaigns:8027/api/campaigns/health"
-	"inbox|Inbox|http://inbox:8028/api/inbox/health"
-	"email|Email|http://email:8022/api/email/health"
+	"auth|Auth|:8001/api/auth/health"
+	"domain|Domain|:8011/api/domain/health"
+	"api-key|API keys|:8012/api/api-key/health"
+	"webhook|Webhooks|:8013/api/webhook/health"
+	"contacts|Contacts|:8014/api/contacts/health"
+	"mail|Mail|:8015/api/mail/health"
+	"logs|Logs|:8016/api/logs/health"
+	"workflow|Workflows|:8017/api/workflow/health"
+	"template|Templates|:8019/api/template/health"
+	"campaigns|Campaigns|:8027/api/campaigns/health"
+	"inbox|Inbox|:8028/api/inbox/health"
+	"email|Email|:8022/api/email/health"
 )
 
 STORAGE_HEALTH=(
-	"upload|Uploads|http://upload:8018/api/upload/health"
+	"upload|Uploads|:8018/api/upload/health"
 )
 
 WEB_HEALTH=(
-	"dashboard|Dashboard|http://dashboard:3000/dashboard/healthz"
-	"links|Links|http://links:3005/"
+	"dashboard|Dashboard|:3001/dashboard/healthz"
+	"links|Links|:3005/"
 )
 
 MAIL_SERVICES=(smtp inbound spam)
 
+# The services publish their ports on RELOOP_BIND_ADDRESS, so the host probes
+# them there. A wildcard bind is reachable over loopback.
+probe_host() {
+	case "${RELOOP_BIND_ADDRESS:-127.0.0.1}" in
+	0.0.0.0 | "") printf '127.0.0.1' ;;
+	*) printf '%s' "$RELOOP_BIND_ADDRESS" ;;
+	esac
+}
+
+# $1 is ":port/path" from the tables above.
 http_probe() {
-	compose exec -T proxy wget -q -O - -T 8 "$1" 2>/dev/null
+	curl -fsS --max-time 8 -H 'User-Agent: reloop-installer' \
+		"http://$(probe_host)$1" 2>/dev/null
 }
 
 container_state() {
@@ -122,11 +133,6 @@ verify_deployment() {
 	step "Verifying deployment..."
 	FAILED_SERVICES=()
 
-	if [ "$(container_state proxy)" != "running" ]; then
-		diagnose_services proxy
-		die "The reverse proxy is not running; no health checks could be run."
-	fi
-
 	check_group API_HEALTH 1
 	if [ "$STORAGE_ENABLED" = "yes" ]; then
 		check_group STORAGE_HEALTH 1
@@ -134,13 +140,6 @@ verify_deployment() {
 	check_group WEB_HEALTH 0
 	check_mail_transport
 	check_restart_loops || true
-
-	if http_probe http://127.0.0.1:2019/config/ >/dev/null 2>&1; then
-		ok "Reverse proxy configured"
-	else
-		printf '  %s✗%s Reverse proxy is not serving its configuration\n' "$C_RED" "$C_RESET"
-		FAILED_SERVICES+=(proxy)
-	fi
 
 	if [ "${#FAILED_SERVICES[@]}" -eq 0 ]; then
 		return 0

@@ -39,7 +39,7 @@ export const SERVER_PROVIDERS: ServerProvider[] = [
 		name: "Coolify",
 		slug: "coolify",
 		icon: siCoolify,
-		description: "1-Click self-hosted PaaS template",
+		description: "Self-hosted PaaS on your own server",
 		href: "/docs",
 	},
 	{

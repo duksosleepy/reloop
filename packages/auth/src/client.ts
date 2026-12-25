@@ -25,7 +25,7 @@ const connectedAppsClient = () => ({
  * 2. `NEXT_PUBLIC_URL` (Next.js apps)
  * 3. `window.location.origin` in the browser (same-origin reverse proxy)
  *
- * Do not hardcode `local.reloop.sh` — that breaks production when the env is omitted.
+ * Do not hardcode a local origin — that breaks production when the env is omitted.
  */
 function resolveAuthClientBaseURL(): string {
 	const fromEnv = (

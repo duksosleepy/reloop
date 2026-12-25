@@ -17,8 +17,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/api-key` |
 | **Port** | `8012` |
-| **Local URL** | `https://local.reloop.sh/api/api-key` |
-| **Swagger UI** | `https://local.reloop.sh/api/api-key/openapi` |
+| **Local URL** | `http://localhost:3000/api/api-key` |
+| **Swagger UI** | `http://localhost:3000/api/api-key/openapi` |
 | **Stack** | Rust (axum) · PostgreSQL · Redis · NATS |
 
 
@@ -39,7 +39,7 @@ Or `bun backend:dev` / `bun dev`. The service reads `.env` from `apps/backend/ap
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8012
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -52,7 +52,7 @@ Every variable has a default, so a missing `.env` still starts the service again
 | `PG_URL` | `postgresql://reloop:reloop123@localhost:5432/reloop` | Postgres |
 | `REDIS_URL` | `redis://:reloop123@localhost:6379` | Sessions, API key cache, rate limits |
 | `NATS_URL` | `nats://localhost:4222` | Key lifecycle and audit events |
-| `BASE_URL` | `https://local.reloop.sh` | Auth service for session checks |
+| `BASE_URL` | `http://localhost:3000` | Auth service for session checks |
 | `NODE_ENV` | `development` | `production`: JSON logs, HSTS, audit events tagged production. `development`: local self-signed TLS accepted |
 | `RELOOP_INTERNAL_SECRET` | (none) | Lets internal callers skip rate limits |
 | `API_RATE_LIMIT_MAX`, `API_RATE_LIMIT_WINDOW_SECONDS` | `600`, `60` | Requests per window |

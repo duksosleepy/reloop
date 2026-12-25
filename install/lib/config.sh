@@ -48,8 +48,8 @@ detect_existing_install() {
 
 load_existing_values() {
 	local key
-	for key in RELOOP_VERSION RELOOP_DOMAIN RELOOP_ADMIN_EMAIL RELOOP_PUBLIC_IP \
-		RELOOP_HTTPS RELOOP_EXTERNAL_PROXY RELOOP_PROXY_PORT \
+	for key in RELOOP_VERSION RELOOP_DOMAIN RELOOP_PUBLIC_IP \
+		RELOOP_HTTPS RELOOP_BIND_ADDRESS \
 		POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD REDIS_PASSWORD \
 		BETTER_AUTH_SECRET RELOOP_INTERNAL_SECRET TRACKING_SECRET PREFERENCES_SECRET \
 		WEBHOOK_ENCRYPTION_KEY WORKBENCH_USER WORKBENCH_PASS S3_ENDPOINT S3_ACCESS_KEY S3_SECRET_KEY \
@@ -126,8 +126,8 @@ collect_configuration() {
 
 	if [ "$REUSE_CONFIG" = "1" ]; then
 		local key
-		for key in RELOOP_DOMAIN RELOOP_ADMIN_EMAIL RELOOP_HTTPS RELOOP_PUBLIC_IP \
-			RELOOP_EXTERNAL_PROXY RELOOP_PROXY_PORT \
+		for key in RELOOP_DOMAIN RELOOP_HTTPS RELOOP_PUBLIC_IP \
+			RELOOP_BIND_ADDRESS \
 			POSTGRES_DB POSTGRES_USER S3_ENDPOINT S3_ACCESS_KEY S3_SECRET_KEY \
 			S3_BUCKET S3_REGION; do
 			local ref="PRESERVED_$key"
@@ -139,7 +139,6 @@ collect_configuration() {
 		fi
 		step "Using the existing configuration"
 		ok "Domain: $RELOOP_DOMAIN"
-		ok "TLS contact email: $RELOOP_ADMIN_EMAIL"
 	else
 		step "Configuration"
 
@@ -147,11 +146,6 @@ collect_configuration() {
 			"The hostname Reloop will be served on, e.g. reloop.example.com" \
 			"${PRESERVED_RELOOP_DOMAIN:-}" valid_hostname \
 			"Enter a bare hostname — no scheme, no path, no port. Example: reloop.example.com"
-
-		ask RELOOP_ADMIN_EMAIL "TLS contact email" \
-			"Where Let's Encrypt sends certificate expiry and renewal-failure notices" \
-			"${PRESERVED_RELOOP_ADMIN_EMAIL:-}" valid_email \
-			"Enter a valid email address, e.g. admin@example.com"
 
 		ask POSTGRES_DB "Database name" "" \
 			"${PRESERVED_POSTGRES_DB:-reloop}" valid_pg_identifier \
@@ -161,19 +155,8 @@ collect_configuration() {
 			"${PRESERVED_POSTGRES_USER:-reloop}" valid_pg_identifier \
 			"Use lowercase letters, digits and underscores, starting with a letter."
 
-		ask_yes_no RELOOP_EXTERNAL_PROXY "Run behind an existing reverse proxy" \
-			"${PRESERVED_RELOOP_EXTERNAL_PROXY:-no}"
-
-		if [ "$RELOOP_EXTERNAL_PROXY" = "yes" ]; then
-			ask RELOOP_PROXY_PORT "Local port for your reverse proxy" \
-				"Reloop listens on 127.0.0.1 at this port; your proxy forwards to it" \
-				"${PRESERVED_RELOOP_PROXY_PORT:-8080}" valid_port \
-				"Enter a port number between 1 and 65535."
-			ask_yes_no RELOOP_HTTPS "Does your proxy serve Reloop over HTTPS" \
-				"${PRESERVED_RELOOP_HTTPS:-yes}"
-		else
-			ask_yes_no RELOOP_HTTPS "Configure automatic HTTPS" "${PRESERVED_RELOOP_HTTPS:-yes}"
-		fi
+		ask_yes_no RELOOP_HTTPS "Does your reverse proxy serve Reloop over HTTPS" \
+			"${PRESERVED_RELOOP_HTTPS:-yes}"
 
 		collect_storage
 	fi
@@ -190,25 +173,14 @@ collect_configuration() {
 	RELOOP_TRACKING_HOST="link.$RELOOP_DOMAIN"
 	RELOOP_INBOUND_HOST="inbound.$RELOOP_DOMAIN"
 
-	RELOOP_EXTERNAL_PROXY="${RELOOP_EXTERNAL_PROXY:-no}"
-	if [ "$RELOOP_EXTERNAL_PROXY" = "yes" ]; then
-		RELOOP_PROXY_PORT="${RELOOP_PROXY_PORT:-8080}"
-		REQUIRED_PORTS=("$RELOOP_PROXY_PORT" 25 465 587)
-		PORT_PURPOSE[$RELOOP_PROXY_PORT]="HTTP upstream for your reverse proxy"
-	fi
+	# Reloop ships no reverse proxy: the HTTP services publish their ports on
+	# this address and the operator's own proxy routes to them.
+	RELOOP_BIND_ADDRESS="${RELOOP_BIND_ADDRESS:-${PRESERVED_RELOOP_BIND_ADDRESS:-127.0.0.1}}"
 
 	if [ "$RELOOP_HTTPS" = "yes" ]; then
 		RELOOP_SCHEME="https"
 	else
 		RELOOP_SCHEME="http"
-	fi
-
-	if [ "$RELOOP_HTTPS" = "yes" ] && [ "$RELOOP_EXTERNAL_PROXY" != "yes" ]; then
-		RELOOP_SITE_ADDRESS="$RELOOP_DOMAIN"
-		RELOOP_TRACKING_SITE_ADDRESS="$RELOOP_TRACKING_HOST"
-	else
-		RELOOP_SITE_ADDRESS="http://$RELOOP_DOMAIN"
-		RELOOP_TRACKING_SITE_ADDRESS="http://$RELOOP_TRACKING_HOST"
 	fi
 
 	preserved_or_new POSTGRES_PASSWORD gen_secret 32
@@ -227,7 +199,7 @@ collect_configuration() {
 	preserved_or_new WORKBENCH_PASS gen_secret 32
 	DEFAULT_OTP="${PRESERVED_DEFAULT_OTP:-}"
 	DNS_RESOLVERS="${PRESERVED_DNS_RESOLVERS:-8.8.8.8,8.8.4.4}"
-	AUTH_INTERNAL_BASE_URL="${PRESERVED_AUTH_INTERNAL_BASE_URL:-}"
+	AUTH_INTERNAL_BASE_URL="${PRESERVED_AUTH_INTERNAL_BASE_URL:-http://auth:8000}"
 	DISABLE_SIGNUP="${PRESERVED_DISABLE_SIGNUP:-false}"
 	DISABLE_ORG_CREATION="${PRESERVED_DISABLE_ORG_CREATION:-false}"
 	RELOOP_API_KEY="${PRESERVED_RELOOP_API_KEY:-}"
@@ -256,14 +228,17 @@ RELOOP_VERSION=$RELOOP_VERSION
 RELOOP_DOMAIN=$RELOOP_DOMAIN
 RELOOP_TRACKING_HOST=$RELOOP_TRACKING_HOST
 RELOOP_INBOUND_HOST=$RELOOP_INBOUND_HOST
-RELOOP_ADMIN_EMAIL=$RELOOP_ADMIN_EMAIL
 RELOOP_PUBLIC_IP=$RELOOP_PUBLIC_IP
+
+# Whether your reverse proxy serves Reloop over https://. Sets the scheme of
+# BASE_URL and TRACKING_BASE_URL below.
 RELOOP_HTTPS=$RELOOP_HTTPS
-RELOOP_EXTERNAL_PROXY=$RELOOP_EXTERNAL_PROXY
-RELOOP_PROXY_PORT=$RELOOP_PROXY_PORT
-RELOOP_SITE_ADDRESS=$RELOOP_SITE_ADDRESS
-RELOOP_TRACKING_SITE_ADDRESS=$RELOOP_TRACKING_SITE_ADDRESS
-RELOOP_ACME_EMAIL=$RELOOP_ADMIN_EMAIL
+
+# Address the HTTP services publish their ports on. Reloop ships no reverse
+# proxy: yours routes $RELOOP_DOMAIN and $RELOOP_TRACKING_HOST to these ports
+# by path. Keep 127.0.0.1 when the proxy runs on this host; use a private
+# address only when the proxy is on another machine and a firewall guards it.
+RELOOP_BIND_ADDRESS=$RELOOP_BIND_ADDRESS
 
 NODE_ENV=production
 SELF_HOSTED=true
@@ -276,10 +251,9 @@ APP_NAME=$APP_NAME
 
 BASE_URL=$RELOOP_SCHEME://$RELOOP_DOMAIN
 
-# Origin the services use to validate sessions with each other. Empty means
-# they call BASE_URL, which goes back out through the proxy. Set it to
-# http://auth:8000 if that round trip fails and protected routes answer 401
-# after a successful login.
+# Origin the services use to validate sessions with each other. The default
+# stays on the Docker network. Empty means they call BASE_URL, which goes out
+# through your reverse proxy and back.
 AUTH_INTERNAL_BASE_URL=$AUTH_INTERNAL_BASE_URL
 HOST_DOMAIN=$RELOOP_DOMAIN
 TRACKING_DOMAIN=$RELOOP_TRACKING_HOST
@@ -439,23 +413,18 @@ install_asset() {
 }
 
 write_stack_files() {
-	if [ "$RELOOP_EXTERNAL_PROXY" = "yes" ]; then
-		local compose_file
-		compose_file="$(mktemp -t reloop-compose.XXXXXX)"
-		sed -e 's|- "80:80"|- "127.0.0.1:${RELOOP_PROXY_PORT}:80"|' -e '/- "443:443/d' \
-			"$ASSET_DIR/templates/docker-compose.yml" >"$compose_file"
-		install_asset "$compose_file" "$INSTALL_DIR/docker-compose.yml" 0644
-		rm -f "$compose_file"
-	else
-		install_asset "$ASSET_DIR/templates/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml" 0644
-	fi
-
-	if [ "$RELOOP_HTTPS" = "yes" ] && [ "$RELOOP_EXTERNAL_PROXY" != "yes" ]; then
-		install_asset "$ASSET_DIR/templates/Caddyfile" "$INSTALL_DIR/Caddyfile" 0644
-	else
-		install_asset "$ASSET_DIR/templates/Caddyfile.http" "$INSTALL_DIR/Caddyfile" 0644
-	fi
+	install_asset "$ASSET_DIR/templates/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml" 0644
 
 	install -m 0755 -o root -g root "$ASSET_DIR/templates/reloop" /usr/local/bin/reloop
-	ok "Wrote docker-compose.yml, Caddyfile and the reloop command"
+	ok "Wrote docker-compose.yml and the reloop command"
+
+	# Installs from before the proxy was removed: deploying drops the old
+	# proxy container, so nothing serves 80/443 until the operator's own
+	# proxy takes over.
+	if [ -f "$INSTALL_DIR/Caddyfile" ]; then
+		warn "Reloop no longer ships a reverse proxy; this run removes the reloop-proxy container."
+		info "Route $RELOOP_DOMAIN and $RELOOP_TRACKING_HOST with your own proxy:"
+		info "  https://reloop.sh/docs/self-host/vps#reverse-proxy-routes"
+		info "$INSTALL_DIR/Caddyfile is left in place as a reference for the routes."
+	fi
 }

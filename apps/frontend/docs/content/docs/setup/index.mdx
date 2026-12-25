@@ -4,7 +4,9 @@ icon: rocket
 description: Clone, install, and run the Reloop monorepo locally.
 ---
 
-One command from the monorepo root. Full stack at `https://local.reloop.sh`.
+One command from the monorepo root. Full stack at `http://localhost:3000`.
+
+No hosts entry, TLS certificate or reverse proxy is needed. The web dev server on port `3000` is the local gateway: it serves the marketing site and forwards `/dashboard`, `/docs`, `/console`, `/api/<service>` and `/mcp` to the other services, so everything shares the `localhost` origin and its cookies. Each service also answers on its own port. See [Port](/docs/setup/port#local-gateway).
 
 
 ## Prerequisites
@@ -12,8 +14,7 @@ One command from the monorepo root. Full stack at `https://local.reloop.sh`.
 | Tool | Notes |
 | :--- | :--- |
 | [Bun](https://bun.sh/get) | v1.3.0+ |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Postgres, Redis, Caddy, NATS, Mailpit |
-| [mkcert](https://github.com/FiloSottile/mkcert) | Local TLS (`brew install mkcert` on macOS) |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Postgres, Redis, NATS, Mailpit |
 | Git | Clone the repository |
 
 
@@ -37,20 +38,20 @@ bun dev
   </Tab>
 </Tabs>
 
-`bun setup` only pauses for sudo (hosts / mkcert trust) or a missing tool.
+`bun setup` only pauses for a missing tool.
 
 
 ## After setup
 
 <CardGroup cols={2}>
   <Card icon="browser" title="App">
-    Marketing site and entry point at `https://local.reloop.sh`
+    Marketing site and entry point at `http://localhost:3000`
   </Card>
   <Card icon="layout" title="Dashboard">
-    Product UI at `https://local.reloop.sh/dashboard`, not `localhost:3001`
+    Product UI at `http://localhost:3000/dashboard`
   </Card>
   <Card icon="book-open" title="Docs">
-    This documentation, served locally at `https://local.reloop.sh/docs`
+    This documentation, served locally at `http://localhost:3000/docs`
   </Card>
   <Card icon="mail-single" title="Mailpit">
     Captured outbound email at `http://localhost:8025`
@@ -62,7 +63,7 @@ Sign up with any email. Local OTP is always `888888`.
 </Tip>
 
 <Warning>
-Open `https://local.reloop.sh` (not `localhost`) so auth cookies work across services.
+Open the dashboard at `http://localhost:3000/dashboard`, not `localhost:3001`: only port `3000` routes `/api/*` to the backends. Keep the web dev server running (`bun dev` starts it).
 </Warning>
 
 
@@ -70,19 +71,13 @@ Open `https://local.reloop.sh` (not `localhost`) so auth cookies work across ser
 
 <Steps>
   <Step title="Check Bun and Docker">
-    Verifies Bun v1.3+, Docker CLI, and a running daemon. Checks mkcert unless you pass `--skip-tls`.
-  </Step>
-  <Step title="Map the local domain">
-    Adds `127.0.0.1 local.reloop.sh` to `/etc/hosts` (sudo once if needed).
-  </Step>
-  <Step title="Generate TLS certs">
-    Creates trusted PEMs in `local/certs/` with mkcert for Caddy HTTPS.
+    Verifies Bun v1.3+, Docker CLI, and a running daemon.
   </Step>
   <Step title="Install dependencies">
     Runs `bun install` when `node_modules` is missing (or always with `--force`).
   </Step>
   <Step title="Write environment files">
-    Copies `.env.dev` → `.env` for backends, `packages/db`, and frontends.
+    Copies `.env.dev` → `.env` for backends, `packages/db`, and frontends. An older `.env` that still points at `https://local.reloop.sh` is moved to `http://localhost:3000`.
   </Step>
   <Step title="Start Docker and wait for Postgres">
     Brings up core infra, then waits until Postgres is healthy.
@@ -100,8 +95,6 @@ Open `https://local.reloop.sh` (not `localhost`) so auth cookies work across ser
 | `--start` | Run `bun dev` when setup finishes |
 | `--force` | Re-run `bun install` even if `node_modules` exists |
 | `--skip-docker` | Skip Docker and `db:push` |
-| `--skip-hosts` | Skip the `/etc/hosts` entry |
-| `--skip-tls` | Skip cert generation (existing PEMs required) |
 
 
 ## Manual setup
@@ -120,35 +113,12 @@ cd reloop
 bun install
 ```
   </Step>
-  <Step title="Map local domain">
-```bash
-echo "127.0.0.1 local.reloop.sh" | sudo tee -a /etc/hosts
-```
-
-Windows (PowerShell as Administrator):
-
-```powershell
-Add-Content -Path $env:windir\System32\drivers\etc\hosts -Value "127.0.0.1`tlocal.reloop.sh"
-```
-  </Step>
-  <Step title="Generate TLS certs">
-Caddy serves HTTPS from `local/certs/` (gitignored). Generate once:
-
-```bash
-brew install mkcert   # macOS
-mkcert -install
-mkdir -p local/certs
-mkcert -cert-file local/certs/local.reloop.sh.pem \
-  -key-file local/certs/local.reloop.sh-key.pem \
-  local.reloop.sh "*.local.reloop.sh"
-```
-  </Step>
   <Step title="Start Docker">
 ```bash
 bun docker:up
 ```
 
-Free **80**, **443**, **5432**, **6379**, **25**, **465**, and **587** first. See [Port](/docs/setup/port).
+Free **5432**, **6379**, **25**, **465**, and **587** first. See [Port](/docs/setup/port).
   </Step>
   <Step title="Initialize database">
 Wait for Postgres, then:
@@ -206,7 +176,7 @@ bun backend:dev    # backends only
 
 <CardGroup cols={2}>
   <Card icon="globe" title="Port reference" href="/setup/port">
-    Local ports and Caddy gateway routes
+    Local ports and local gateway routes
   </Card>
   <Card icon="shapes" title="Overview" href="/setup/overview">
     Monorepo layout and tech stack

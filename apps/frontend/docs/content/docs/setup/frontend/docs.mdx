@@ -17,7 +17,7 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/docs` |
 | **Port** | `3003` |
-| **Local URL** | `https://local.reloop.sh/docs` |
+| **Local URL** | `http://localhost:3000/docs` |
 | **Direct URL** | `http://localhost:3003` |
 | **Stack** | Next.js · MDX · Tailwind CSS |
 
@@ -36,7 +36,7 @@ Or start every frontend together:
 bun frontend:dev
 ```
 
-Turbopack serves the app on port `3003`. Prefer `https://local.reloop.sh/docs` when Caddy is running.
+Turbopack serves the app on port `3003`. Prefer `http://localhost:3000/docs`, served through the [local gateway](/docs/setup/port#local-gateway).
 
 
 ## Environment
@@ -44,7 +44,7 @@ Turbopack serves the app on port `3003`. Prefer `https://local.reloop.sh/docs` w
 Committed local defaults live in `apps/frontend/docs/.env` (and `.env.dev`). Fresh clones already have them; `bun env:setup` / `bun setup` recreate or merge missing keys.
 
 ```bash
-NEXT_PUBLIC_URL=https://local.reloop.sh
+NEXT_PUBLIC_URL=http://localhost:3000
 ```
 
 | Variable | Required | Default |

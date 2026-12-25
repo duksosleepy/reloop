@@ -723,7 +723,7 @@ async function main() {
 	console.log(`📤 Total Outbound Replies: ${emailLogBatch.length}`);
 	console.log(`💬 Total Thread Messages: ${threadMessageBatch.length}`);
 	console.log(
-		`🔗 Agent Inbox: https://local.reloop.sh/inbox?mailboxId=${MAILBOX_ID}&folder=inbox`,
+		`🔗 Agent Inbox: http://localhost:3000/inbox?mailboxId=${MAILBOX_ID}&folder=inbox`,
 	);
 }
 

@@ -51,7 +51,7 @@ impl Config {
 				"postgresql://reloop:reloop123@localhost:5432/reloop",
 			),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			internal_secret: env_or(
 				"RELOOP_INTERNAL_SECRET",
 				"reloop_internal_secret_default_123",

@@ -318,7 +318,7 @@ pub async fn resolve_unsubscribe_base<'c>(
 /// The links host for unsubscribe URLs when the sender has no tracking
 /// domain (campaigns' and mail's `TRACKING_BASE_URL`): `TRACKING_BASE_URL`,
 /// else `TRACKING_DOMAIN`, else `https://link.<HOST_DOMAIN>` in production
-/// (`reloop.sh` by default) or `BASE_URL` (`https://local.reloop.sh`);
+/// (`reloop.sh` by default) or `BASE_URL` (`http://localhost:3000`);
 /// trailing slashes removed.
 pub fn tracking_base_url() -> String {
 	let base = config::env_opt("TRACKING_BASE_URL")
@@ -333,7 +333,7 @@ pub fn tracking_base_url() -> String {
 					.to_string();
 				format!("https://link.{host}")
 			} else {
-				config::env_or("BASE_URL", "https://local.reloop.sh")
+				config::env_or("BASE_URL", "http://localhost:3000")
 			}
 		});
 	base.trim_end_matches('/').to_string()

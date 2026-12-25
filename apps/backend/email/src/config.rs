@@ -22,7 +22,7 @@ impl Config {
 		Self {
 			port: env_parse("PORT", 8022),
 			nats_url: env_or("NATS_URL", "nats://localhost:4222"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh")
+			base_url: env_or("BASE_URL", "http://localhost:3000")
 				.trim_end_matches('/')
 				.to_string(),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),

@@ -70,7 +70,7 @@ impl AiConfig {
 			extra_allowed_models: env_opt("AI_ALLOWED_MODELS")
 				.map(|raw| raw.split(',').map(str::to_string).collect())
 				.unwrap_or_default(),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			openrouter_base_url: trim_slash(env_or(
 				"OPENROUTER_BASE_URL",
 				"https://openrouter.ai/api/v1",

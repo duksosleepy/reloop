@@ -36,7 +36,7 @@ pub const MAX_OFFSET: i64 = 10_000;
 impl Config {
 	pub fn from_env() -> Self {
 		let node_env = env_or("NODE_ENV", "development");
-		let base_url = env_or("BASE_URL", "https://local.reloop.sh");
+		let base_url = env_or("BASE_URL", "http://localhost:3000");
 		Self {
 			port: env_parse("PORT", 8027),
 			pg_url: env_or(

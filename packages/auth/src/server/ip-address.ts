@@ -12,16 +12,16 @@ import {
  * comma-separated chain outright. It never reads the socket. So the list may
  * only name headers our edge sets:
  *
- * - `x-forwarded-for`: Caddy replaces it with the address it saw, so behind
- *   one proxy (`TRUSTED_PROXY_HOPS=1`) it holds the single value that
- *   `clientIp` returns. A longer chain (more hops, or a client-written prefix
+ * - `x-forwarded-for`: when the edge proxy replaces it with the address it
+ *   saw, behind one proxy (`TRUSTED_PROXY_HOPS=1`) it holds the single value
+ *   that `clientIp` returns. A longer chain (more hops, or a client-written prefix
  *   that got through) resolves to no IP, which better-auth treats as one
  *   shared bucket per path: stricter, never a bypass. With
  *   `TRUSTED_PROXY_HOPS=0` there is no proxy and the header is the client's,
  *   so it is not read.
  * - `cf-connecting-ip`, first, only with `TRUST_CLOUDFLARE_HEADERS=true`.
  *
- * Anything else (`x-client-ip`, `x-real-ip`) passes through Caddy as the
+ * Anything else (`x-client-ip`, `x-real-ip`) passes through the proxy as the
  * client wrote it; listing it lets a caller pick a fresh rate-limit identity
  * on every request.
  */

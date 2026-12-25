@@ -1,5 +1,10 @@
 name: reloop
 
+# Reloop ships no reverse proxy. Every HTTP service publishes its port on
+# RELOOP_BIND_ADDRESS (127.0.0.1 by default) and your own proxy routes
+# RELOOP_DOMAIN and RELOOP_TRACKING_HOST to them by path:
+# https://reloop.sh/docs/self-host/vps#reverse-proxy-routes
+
 x-logging: &logging
   logging:
     driver: json-file
@@ -99,37 +104,13 @@ services:
       - reloop
     <<: *logging
 
-  proxy:
-    image: caddy:2-alpine
-    container_name: reloop-proxy
-    restart: unless-stopped
-    env_file:
-      - .env
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:2019/config/"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-    networks:
-      reloop:
-        aliases:
-          - ${RELOOP_DOMAIN}
-          - ${RELOOP_TRACKING_HOST}
-    <<: *logging
-
   auth:
     <<: *backend
     image: reloopsh/be-auth:${RELOOP_VERSION}
     container_name: reloop-auth
+    ports:
+      # Host port 8001: 8000 is a common default that other stacks already hold.
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8001:8000"
     environment:
       PORT: 8000
     volumes:
@@ -140,6 +121,8 @@ services:
     <<: *backend
     image: reloopsh/be-domain:${RELOOP_VERSION}
     container_name: reloop-domain
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8011:8011"
     environment:
       PORT: 8011
 
@@ -147,6 +130,8 @@ services:
     <<: *backend
     image: reloopsh/be-api-key:${RELOOP_VERSION}
     container_name: reloop-api-key
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8012:8012"
     environment:
       PORT: 8012
 
@@ -154,6 +139,8 @@ services:
     <<: *backend
     image: reloopsh/be-webhook:${RELOOP_VERSION}
     container_name: reloop-webhook
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8013:8013"
     environment:
       PORT: 8013
 
@@ -161,6 +148,8 @@ services:
     <<: *backend
     image: reloopsh/be-contacts:${RELOOP_VERSION}
     container_name: reloop-contacts
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8014:8014"
     environment:
       PORT: 8014
 
@@ -168,6 +157,8 @@ services:
     <<: *backend
     image: reloopsh/be-mail:${RELOOP_VERSION}
     container_name: reloop-mail
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8015:8015"
     environment:
       PORT: 8015
       KUMOMTA_HTTP_URL: http://smtp:8000
@@ -176,6 +167,8 @@ services:
     <<: *backend
     image: reloopsh/be-logs:${RELOOP_VERSION}
     container_name: reloop-logs
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8016:8016"
     environment:
       PORT: 8016
 
@@ -183,6 +176,8 @@ services:
     <<: *backend
     image: reloopsh/be-workflow:${RELOOP_VERSION}
     container_name: reloop-workflow
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8017:8017"
     environment:
       PORT: 8017
 
@@ -192,6 +187,8 @@ services:
     container_name: reloop-upload
     profiles:
       - storage
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8018:8018"
     environment:
       PORT: 8018
 
@@ -199,6 +196,8 @@ services:
     <<: *backend
     image: reloopsh/be-template:${RELOOP_VERSION}
     container_name: reloop-template
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8019:8019"
     environment:
       PORT: 8019
 
@@ -206,6 +205,8 @@ services:
     <<: *backend
     image: reloopsh/be-campaigns:${RELOOP_VERSION}
     container_name: reloop-campaigns
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8027:8027"
     environment:
       PORT: 8027
 
@@ -213,6 +214,8 @@ services:
     <<: *backend
     image: reloopsh/be-inbox:${RELOOP_VERSION}
     container_name: reloop-inbox
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8028:8028"
     environment:
       PORT: 8028
 
@@ -220,6 +223,8 @@ services:
     <<: *backend
     image: reloopsh/be-email:${RELOOP_VERSION}
     container_name: reloop-email
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8022:8022"
     environment:
       PORT: 8022
 
@@ -227,6 +232,8 @@ services:
     image: reloopsh/be-mcp:${RELOOP_VERSION}
     container_name: reloop-mcp
     restart: unless-stopped
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:8029:8029"
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -306,6 +313,9 @@ services:
     <<: *frontend
     image: reloopsh/fe-dashboard:${RELOOP_VERSION}
     container_name: reloop-dashboard
+    ports:
+      # Host port 3001: 3000 is a common default that other stacks already hold.
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:3001:3000"
     environment:
       NODE_ENV: production
       SMTP_HOSTNAME: ${SMTP_HOSTNAME}
@@ -314,6 +324,8 @@ services:
     <<: *frontend
     image: reloopsh/fe-links:${RELOOP_VERSION}
     container_name: reloop-links
+    ports:
+      - "${RELOOP_BIND_ADDRESS:-127.0.0.1}:3005:3005"
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_URL: ${TRACKING_BASE_URL}
@@ -344,8 +356,6 @@ volumes:
   postgres-data:
   redis-data:
   nats-data:
-  caddy-data:
-  caddy-config:
   rspamd-data:
   smtp-data:
   smtp-meta:

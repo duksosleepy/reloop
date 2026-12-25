@@ -45,21 +45,6 @@ services:
       retries: 5
     restart: unless-stopped
 
-  reloop-proxy:
-    image: caddy:2-alpine
-    container_name: reloop-proxy
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
-      - ./certs:/etc/caddy/certs
-      - ../docker-data/caddy:/data
-      - ../docker-data/caddy:/config
-    restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-
   reloop-mailpit:
     image: axllent/mailpit:latest
     container_name: reloop-mailpit
@@ -89,7 +74,7 @@ services:
       - ../apps/backend/smtp/init.lua:/opt/kumomta/etc/policy/init.lua
       - ../apps/backend/smtp/policy:/opt/kumomta/etc/policy/policy
     environment:
-      - BASE_URL=${BASE_URL:-https://local.reloop.sh}
+      - BASE_URL=${BASE_URL:-http://host.docker.internal:3000}
       - NATS_URL=${NATS_URL:-reloop-nats:4222}
       - NODE_ENV=development
       - KUMOMTA_MIN_FREE_SPACE=${KUMOMTA_MIN_FREE_SPACE:-1%}
@@ -158,7 +143,7 @@ services:
       - reloop-vmail:/srv/vmail
       - reloop-dovecot-state:/var/lib/dovecot
     environment:
-      - IMAP_HOSTNAME=local.reloop.sh
+      - IMAP_HOSTNAME=localhost
       - IMAP_ALLOW_INSECURE_AUTH=true
       - RELOOP_AUTH_URL=${RELOOP_AUTH_URL:-http://host.docker.internal:8011/api/domain}
       - RELOOP_INTERNAL_SECRET=${RELOOP_INTERNAL_SECRET:-reloop_internal_secret_default_123}

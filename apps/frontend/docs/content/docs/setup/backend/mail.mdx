@@ -17,8 +17,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. That starts Docker i
 | :--- | :--- |
 | **Directory** | `apps/backend/mail` |
 | **Port** | `8015` |
-| **Local URL** | `https://local.reloop.sh/api/mail` |
-| **Swagger UI** | `https://local.reloop.sh/api/mail/openapi` |
+| **Local URL** | `http://localhost:3000/api/mail` |
+| **Swagger UI** | `http://localhost:3000/api/mail/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 
@@ -39,7 +39,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8015
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 KUMOMTA_HTTP_URL=http://localhost:8020
 TRACKING_SECRET=reloop_tracking_secret_default_123

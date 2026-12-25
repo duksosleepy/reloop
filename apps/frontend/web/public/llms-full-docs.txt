@@ -7,7 +7,7 @@
 > Product skill: https://reloop.sh/skill.md
 > Prefer per-page markdown: append `.md` under https://reloop.sh/docs/
 
-Generated from 382 source files.
+Generated from 380 source files.
 
 ---
 
@@ -5132,6 +5132,10 @@ Either way, Reloop signs the request and sends it **from its own servers**, exac
 
 Test events are not stored. They don't show up in delivery logs, and they don't count toward retries or auto-disable.
 
+Every test event's body includes `"test": true`, and the request carries a `Reloop-Test: true` header, so your handler can tell tests apart from real events.
+
+Only organization owners and admins can send test events, because a test is signed exactly like a real delivery. Members can open the Test page but can't send. With the API, use an API key without address restrictions; other callers get `403`.
+
 ## Send a test event to your webhook URL
 
 <Steps>
@@ -5142,7 +5146,7 @@ Go to [Webhooks](https://reloop.sh/dashboard/webhooks), open your webhook, and c
 Under **Send to**, keep **Webhook URL** selected. Pick one of the webhook's subscribed events. The right-hand panel shows the exact envelope that will be sent.
 </Step>
 <Step title="Send">
-Click **Send test event** (or press <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd>). The result shows the HTTP status, how long the request took, your endpoint's response body, and the signed headers that were sent.
+Click **Send test event** (or press <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd>). The result shows the HTTP status, how long the request took, a short reason if the request failed, and the signed headers that were sent. Reloop doesn't return your endpoint's response body; check your server's logs for it.
 </Step>
 </Steps>
 
@@ -5248,6 +5252,14 @@ Markdown: https://reloop.sh/docs/webhooks/verify-webhooks-requests.md
 
 To ensure that webhook requests are authentic and coming from Reloop, verify the signature included in the request headers. This prevents unauthorized requests from reaching your application logic.
 
+## Get your signing secret
+
+Each webhook has its own signing secret (`whsec_…`).
+
+- **When you create a webhook**, the response (and the dashboard) shows the secret in full once. Save it then.
+- **Later**, the API returns it masked (`whsec_••••••••`) from get, list and update. Organization owners and admins can reveal it in the dashboard (**Signing secret** → show or copy), or call `GET /api/webhook/v1/{id}/secret` with an API key that has no address restrictions. Members and restricted keys get `403`.
+- **To rotate it**, choose **Rotate secret** in the dashboard, or call `POST /api/webhook/v1/{id}/rotate-secret`. Reloop generates a new secret and returns it once. The old secret stops working immediately, so update your server right away. Rotation has the same owner and admin restriction.
+
 ## Headers
 
 Every delivery includes:
@@ -5257,6 +5269,7 @@ Every delivery includes:
 | `Reloop-Id` | Event id (`whev_…`), same as body `id` |
 | `Reloop-Timestamp` | Unix timestamp (seconds) used in the signature |
 | `Reloop-Signature` | `t=<timestamp>,v1=<hex hmac>` |
+| `Reloop-Test` | `true` on [test events](/docs/webhooks/testing-webhooks) only (the body also has `"test": true`) |
 
 ## Signature algorithm
 
@@ -13437,8 +13450,6 @@ Create the key in the [Reloop dashboard](https://reloop.sh/dashboard/api-keys). 
   </Step>
 </Steps>
 
-To run Reloop itself on Coolify, follow [Deploy on Coolify](/docs/self-host/coolify).
-
 ---
 
 # integrations/cursor.mdx
@@ -15832,466 +15843,12 @@ Coming Soon
 
 ---
 
-# self-host/caprover.mdx
-
-Source: https://reloop.sh/docs/self-host/caprover
-Markdown: https://reloop.sh/docs/self-host/caprover.md
-
-Reloop ships a CapRover one-click template at
-[`install/caprover/reloop.yml`](https://github.com/reloop-labs/reloop/blob/main/install/caprover/reloop.yml).
-It runs the same stack as the [VPS installer](/docs/self-host/vps), with
-CapRover generating every secret and its nginx handling HTTPS.
-
----
-
-## Before you start
-
-| Requirement | Value |
-| :--- | :--- |
-| **CapRover** | A working instance with a wildcard root domain, for example `*.captain.example.com` |
-| **Architecture** | x86_64 (the dashboard and links images are amd64 only) |
-| **RAM** | 8 GB for Reloop and CapRover together |
-| **Disk** | 50 GB. The container images alone take about 22 GB |
-| **Ports** | `25`, `465` and `587` free on the server, inbound and outbound |
-| **DNS** | Two extra records, see [DNS](#dns) |
-
-Many providers block port `25` by default. Reloop delivers to recipient mail
-servers on outbound `25`, and receives mail on inbound `25`, so ask your
-provider to open it.
-
----
-
-## Deploy
-
-1. In CapRover, open **Apps** → **One-Click Apps/Databases**.
-2. Select **&gt;&gt; TEMPLATE &lt;&lt;** at the bottom of the list, paste the contents of
-   [`reloop.yml`](https://raw.githubusercontent.com/reloop-labs/reloop/main/install/caprover/reloop.yml)
-   and click **Next**.
-3. Enter an app name, for example `reloop`. The examples below assume it.
-4. Copy the **Administrator Setup Key** somewhere safe. You need it to sign in.
-5. Click **Deploy**. The first deploy downloads about 5 GB of images.
-
-CapRover creates 22 apps, all named after the app name: `reloop` (the proxy),
-`reloop-links`, `reloop-dashboard`, `reloop-postgres`, `reloop-redis`,
-`reloop-nats`, `reloop-smtp`, `reloop-inbound`, `reloop-spam` and one app per
-backend service.
-
-`reloop-auth` creates the database schema before it starts. Until it has, the
-other backend apps fail and CapRover restarts them, so expect a few restarts
-in the first minutes.
-
-Every generated value is fixed after the first deploy. The database password
-is set once Postgres initialises, changing the tracking or preferences secrets
-breaks links in mail that was already sent, and changing the webhook key breaks
-the signature on every existing webhook.
-
-### Enable HTTPS
-
-1. Open the `reloop` app, click **Enable HTTPS**, then turn on **Force HTTPS by
-   redirecting all HTTP traffic to HTTPS** and save.
-2. Do the same on `reloop-links`.
-
-Campaign sends, automation email steps, inbox replies and system mail through
-`RELOOP_API_KEY` call `https://reloop.captain.example.com` from inside the
-stack, so they fail until the certificate is issued.
-
----
-
-## DNS
-
-The wildcard record CapRover already needs covers the dashboard, the API and
-tracking. Add these:
-
-```text
-reloop-inbound.captain.example.com    A    203.0.113.10
-reloop.captain.example.com            TXT  "v=spf1 ip4:203.0.113.10 -all"
-```
-
-- `reloop-inbound.` is the MX target for mail your verified domains receive.
-  The wildcard covers it too, but add the `A` record if your wildcard is a
-  `CNAME`, since MX targets must not be one.
-- The SPF record authorises the server to send for the host domain, which is
-  what the `include:` in each sending domain's SPF resolves to.
-
-Also ask your provider for a PTR record on the server IP that resolves to
-`reloop.captain.example.com`. Receiving servers check it.
-
----
-
-## Custom domains
-
-The template serves Reloop on `reloop.captain.example.com`, tracking on
-`reloop-links.captain.example.com` and inbound mail on
-`reloop-inbound.captain.example.com`. To use your own domains instead:
-
-1. Point the three hostnames at the server with `A` records.
-2. Open `reloop`, add `reloop.example.com` under **HTTP Settings** →
-   **Connect New Domain**, then enable HTTPS on it.
-3. Do the same on `reloop-links` with the tracking domain.
-4. Run this on any machine with `curl` and `jq`, with your own values in the
-   first lines. It rewrites the three hostnames in every Reloop app's
-   environment, and CapRover restarts each app.
-
-```bash
-URL=https://captain.captain.example.com
-PASSWORD='your CapRover password'
-APP=reloop
-ROOT=captain.example.com
-DOMAIN=reloop.example.com
-LINKS=link.reloop.example.com
-INBOUND=mx.reloop.example.com
-
-TOKEN=$(curl -s -H 'x-namespace: captain' -H 'Content-Type: application/json' \
-  -d "{\"password\":\"$PASSWORD\"}" $URL/api/v2/login | jq -r .data.token)
-api() { curl -s -H 'x-namespace: captain' -H "x-captain-auth: $TOKEN" -H 'Content-Type: application/json' "$@"; }
-
-api $URL/api/v2/user/apps/appDefinitions | jq -c --arg app "$APP" \
-  --arg old "$APP.$ROOT" --arg new "$DOMAIN" \
-  --arg oldl "$APP-links.$ROOT" --arg newl "$LINKS" \
-  --arg oldi "$APP-inbound.$ROOT" --arg newi "$INBOUND" '
-  .data.appDefinitions[]
-  | select(.appName | startswith($app + "-"))
-  | select(any(.envVars[]; .value | contains($old)))
-  | .envVars |= map(.value |= (split($oldl) | join($newl) | split($oldi) | join($newi) | split($old) | join($new)))' |
-while read -r app; do api -d "$app" $URL/api/v2/user/apps/appDefinitions/update | jq -r .description; done
-```
-
-<Note>
-Set the real domains before you add any sending domain in the dashboard.
-Reloop writes the DNS records it shows you at the moment a domain is created,
-so a domain added while the instance still runs on the CapRover subdomain keeps
-pointing there.
-</Note>
-
-A sending domain with click or open tracking gets a `link.` CNAME pointing at
-the tracking domain. CapRover only issues certificates for domains attached to
-an app, so connect each customer tracking hostname, such as
-`link.customer.com`, to `reloop-links` and enable HTTPS on it.
-
----
-
-## First sign-in
-
-1. Open `/dashboard/setup` on your Reloop domain, for example
-   `https://reloop.captain.example.com/dashboard/setup`.
-2. Paste the Administrator Setup Key you copied during deploy.
-3. Choose the first administrator's name, email and password.
-4. Name the first organization.
-
-The key works once. If you lost it, it is the `ADMIN_SETUP_KEY` variable under
-**App Configs** on `reloop-auth`. If you think it leaked before setup, change
-it there and save: the old key stops working.
-
-Setup signs you in with a session that lasts 7 days. To sign in again after
-that, Reloop emails you a code, so configure system email before it runs out.
-
----
-
-## System email
-
-Until system email is configured, Reloop sends no sign-in codes, invitations
-or notifications. Fill in the **System Email** variables when you deploy, or
-set these later:
-
-| Variable | Value |
-| :--- | :--- |
-| `RELOOP_SENDER_DOMAIN` | The domain system mail is sent from. Always required |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | Any SMTP provider you already use (Postmark, SES, your own). `SMTP_SECURE=true` means implicit TLS, normally with port `465` |
-| `RELOOP_API_KEY` | Instead of SMTP: an API key of the organization that owns `RELOOP_SENDER_DOMAIN`, once that domain is verified in this instance |
-
----
-
-## Configuration
-
-Each CapRover app has its own copy of the environment. To change a value after
-deploy, open **App Configs** on every app that lists it, change it, and save.
-CapRover restarts the app.
-
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `DISABLE_SIGNUP` | `true` | Blocks public registration. Invited addresses can still join. If setup leaves public sign-ups off, it also saves that in `/run/reloop/.env` on the `reloop-auth` volume, which keeps registration closed even when this is `false` |
-| `DISABLE_ORG_CREATION` | `false` | Stops users creating further organizations |
-| `APP_NAME` | `Reloop` | Instance name in system email, shown as `Self-hosted Reloop × <name>` |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty | S3-compatible storage for template images and attachments. The bucket must serve objects publicly, because Reloop hands out URLs as `{S3_ENDPOINT}/{S3_BUCKET}/{path}` |
-| `S3_BUCKET` | `reloop-uploads` | Bucket name |
-| `S3_REGION` | `us-east-1` | Bucket region |
-| `DNS_RESOLVERS` | `8.8.8.8,8.8.4.4` | Resolvers used to verify SPF, DKIM, DMARC and MX records |
-| `DKIM_SELECTOR` | `reloop` | Selector for the DKIM keys Reloop generates |
-
-The queue dashboard at `https://reloop.captain.example.com/api/workflow/jobs`
-uses basic auth with the user `admin` and the **Queue Dashboard Password**.
-
----
-
-## Mail ports and TLS
-
-| Port | App | Protocol |
-| :--- | :--- | :--- |
-| `25` | `reloop-inbound` | SMTP with STARTTLS, for mail your verified domains receive |
-| `587` | `reloop-smtp` | Submission with STARTTLS |
-| `465` | `reloop-smtp` | The same STARTTLS listener as `587`, not implicit TLS |
-
-Both mail apps use a self-signed certificate. Submit on `587` with STARTTLS,
-and tell clients that verify certificates to accept it.
-
-CapRover publishes these ports through Docker Swarm's ingress network, which
-replaces the connecting client's address with an internal one. Spam checks on
-inbound mail that rely on the sender's IP see that internal address instead.
-If you depend on them, use the [VPS installer](/docs/self-host/vps).
-
----
-
-## Updates and backups
-
-Back up the database before each update:
-
-```bash
-docker exec $(docker ps -qf name=reloop-postgres) \
-  pg_dump -U reloop reloop > reloop-$(date +%F).sql
-```
-
-To update, open each Reloop app's **Deployment** tab and deploy its image again
-under **Deploy via ImageName**, for example `reloopsh/be-auth:latest`. Update
-`reloop-auth` first: it pushes the database schema before it starts.
-
-The proxy routes live in the `reloop` app's image. When a Reloop release changes
-them in `reloop.yml`, open the `reloop` app's **Deployment** tab and paste the
-new `dockerfileLines` of the proxy service under **Deploy captain-definition
-file**.
-
----
-
-## Things to avoid
-
-- **arm64 servers.** The dashboard and links images are built for amd64 only.
-- **Exposing the internal apps.** Only `reloop` and `reloop-links` are web apps.
-  Exposing any other one puts the internal SMTP injection API, NATS or Rspamd on
-  the internet.
-- **Routing the mail ports through CapRover's nginx.** SMTP authentication
-  needs the TLS session to reach `reloop-smtp` directly.
-
----
-
 # self-host/cloudflare.mdx
 
 Source: https://reloop.sh/docs/self-host/cloudflare
 Markdown: https://reloop.sh/docs/self-host/cloudflare.md
 
 Coming Soon
-
----
-
-# self-host/coolify.mdx
-
-Source: https://reloop.sh/docs/self-host/coolify
-Markdown: https://reloop.sh/docs/self-host/coolify.md
-
-Reloop ships a Coolify template at
-[`install/coolify/reloop.yaml`](https://github.com/reloop-labs/reloop/blob/main/install/coolify/reloop.yaml).
-It runs the same stack as the [VPS installer](/docs/self-host/vps), with Coolify
-generating every secret and its proxy handling HTTPS.
-
----
-
-## Before you start
-
-| Requirement | Value |
-| :--- | :--- |
-| **Coolify** | v4, with the default Traefik proxy |
-| **Architecture** | x86_64 (the dashboard and links images are amd64 only) |
-| **RAM** | 8 GB for Reloop and Coolify together |
-| **Disk** | 50 GB. The container images alone take about 22 GB |
-| **Ports** | `25`, `465` and `587` free on the server, inbound and outbound |
-| **DNS** | Three hostnames pointing at the server, see [DNS](#dns) |
-
-Many providers block port `25` by default. Reloop delivers to recipient mail
-servers on outbound `25`, and receives mail on inbound `25`, so ask your
-provider to open it.
-
----
-
-## Deploy
-
-1. In Coolify, open your project and choose **New Resource** → **Docker Compose**
-   (called **Docker Compose Empty** in older versions).
-2. Paste the contents of
-   [`reloop.yaml`](https://raw.githubusercontent.com/reloop-labs/reloop/main/install/coolify/reloop.yaml)
-   and save.
-3. Before the first deploy, replace the generated domain of these two services:
-
-   | Service | Domain |
-   | :--- | :--- |
-   | `proxy` | `https://reloop.example.com` |
-   | `links` | `https://link.reloop.example.com` |
-
-   Coolify warns that `proxy` requires port `80` and `links` requires port
-   `3005`. Choose **Use this port anyway**: traffic still goes to those ports,
-   and Reloop's URLs stay without one. **Keep required port** discards the new
-   domain. Leave every other service without a domain.
-4. Click **Deploy**. The first deploy downloads about 5 GB of images, which
-   unpack to about 22 GB. Coolify stops a deploy after 10 minutes, so on a slow
-   connection the first one can fail before the stack starts. Click **Deploy**
-   again: the images already downloaded are kept.
-
-Coolify creates the database, Redis and every Reloop secret for you and stores
-them under **Environment Variables**. Change none of the generated values after
-the first deploy: the database password is fixed once Postgres initialises,
-changing the tracking or preferences secrets breaks links in mail that was
-already sent, and changing the webhook key breaks the signature on every
-existing webhook.
-
-Coolify passes all of these values to every container in the stack, including
-the public dashboard and links services. Keep `RELOOP_VERSION` on `latest` so
-those services get security fixes.
-
-<Note>
-Set the real domains before you add any sending domain in the dashboard.
-Reloop writes the DNS records it shows you at the moment a domain is created,
-so a domain added while the instance still runs on Coolify's generated
-`sslip.io` address keeps pointing there.
-</Note>
-
----
-
-## DNS
-
-```text
-reloop.example.com            A    203.0.113.10
-link.reloop.example.com       A    203.0.113.10
-inbound.reloop.example.com    A    203.0.113.10
-reloop.example.com            TXT  "v=spf1 ip4:203.0.113.10 -all"
-```
-
-- The apex record serves the dashboard and the API.
-- `link.` serves click and open tracking and the unsubscribe pages.
-- `inbound.` is the MX target for mail your verified domains receive. The
-  template always uses `inbound.` plus the `proxy` domain.
-- The SPF record authorises the server to send for the host domain, which is
-  what the `include:` in each sending domain's SPF resolves to.
-
-Also ask your provider for a PTR record on the server IP that resolves to
-`reloop.example.com`. Receiving servers check it.
-
----
-
-## First sign-in
-
-1. In Coolify, open **Environment Variables** and copy the value of `SERVICE_PASSWORD_64_SETUPKEY`.
-2. Open `https://reloop.example.com/dashboard/setup` and paste it as the setup key.
-3. Choose the first administrator's name, email and password.
-4. Name the first organization. Leave the instance name empty: on Coolify it
-   has no effect, so set `APP_NAME` under **Environment Variables** instead.
-
-The key works once. If you think it leaked before setup, change
-`SERVICE_PASSWORD_64_SETUPKEY` and restart: the old key stops working.
-
-Setup signs you in with a session that lasts 7 days. To sign in again after
-that, Reloop emails you a code, so configure system email before it runs out.
-
----
-
-## System email
-
-Sign-in codes and invitations need a way out. Set these under **Environment
-Variables**, then restart the service:
-
-| Variable | Value |
-| :--- | :--- |
-| `RELOOP_SENDER_DOMAIN` | The domain system mail is sent from. Always required |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | Any SMTP provider you already use (Postmark, SES, your own). `SMTP_SECURE=true` means implicit TLS, normally with port `465` |
-| `RELOOP_API_KEY` | Instead of SMTP: an API key of the organization that owns `RELOOP_SENDER_DOMAIN`, once that domain is verified in this instance |
-
----
-
-## Configuration
-
-Everything below is optional. Coolify lists each variable under **Environment
-Variables** with its default.
-
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `DISABLE_SIGNUP` | `true` | Blocks public registration. Invited addresses can still join. If setup leaves public sign-ups off, it also saves that in `/run/reloop/.env` on the `auth` service's volume, which keeps registration closed even when this is `false`. To open it later, set this to `false`, remove the `DISABLE_SIGNUP` line from that file in the `auth` container, and restart |
-| `DISABLE_ORG_CREATION` | `false` | Stops users creating further organizations |
-| `APP_NAME` | `Reloop` | Instance name in system email, shown as `Self-hosted Reloop × <name>` |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty | S3-compatible storage for template images and attachments. The bucket must serve objects publicly, because Reloop hands out URLs as `{S3_ENDPOINT}/{S3_BUCKET}/{path}` |
-| `S3_BUCKET` | `reloop-uploads` | Bucket name |
-| `S3_REGION` | `us-east-1` | Bucket region |
-| `DNS_RESOLVERS` | `8.8.8.8,8.8.4.4` | Resolvers used to verify SPF, DKIM, DMARC and MX records |
-| `DKIM_SELECTOR` | `reloop` | Selector for the DKIM keys Reloop generates |
-| `RELOOP_VERSION` | `latest` | Image tag for every Reloop service |
-
-The queue dashboard at `https://reloop.example.com/api/workflow/jobs` uses
-`SERVICE_USER_WORKBENCH` and `SERVICE_PASSWORD_WORKBENCH` for basic auth.
-
----
-
-## Custom tracking domains
-
-A sending domain with click or open tracking gets a `link.` CNAME pointing at
-`link.reloop.example.com`, so tracked links in its mail use the customer's own
-hostname. Coolify's proxy only issues certificates for domains it knows about,
-so add each tracking hostname to the `links` service after the existing one:
-
-```text
-https://link.reloop.example.com,https://link.customer.com
-```
-
-Keep `https://link.reloop.example.com` first. Reloop uses the first domain in
-the list as the instance's tracking host and as the CNAME target for every new
-sending domain. Choose **Use this port anyway** again when Coolify asks, then
-save and restart. The VPS installer issues these certificates automatically; on
-Coolify this step is manual.
-
----
-
-## Mail ports and TLS
-
-| Port | Service | Protocol |
-| :--- | :--- | :--- |
-| `25` | `inbound` | SMTP with STARTTLS, for mail your verified domains receive |
-| `587` | `smtp` | Submission with STARTTLS |
-| `465` | `smtp` | The same STARTTLS listener as `587`, not implicit TLS |
-
-Both mail services use a self-signed certificate. Submit on `587` with
-STARTTLS, and tell clients that verify certificates to accept it.
-
----
-
-## Updates and backups
-
-Pulling the latest images and restarting reruns the `migrate` service, which
-pushes the database schema before the Reloop backend services start. Take a
-backup first: open the `postgres` service, go to **Backups** and schedule one,
-or run a backup on demand before each update.
-
-Updating only changes the images. Coolify keeps the service list and the
-`proxy` Caddyfile from your first install. When a Reloop release changes
-`reloop.yaml`, paste the new file under **Edit Compose File**, then replace the
-Caddyfile under **Persistent Storage** on the `proxy` service with the one from
-the new template, and restart.
-
-Each update leaves the previous images behind, about 4 GB per update. Turn on
-Coolify's Docker cleanup for the server, or run `docker image prune` after
-updating.
-
----
-
-## Things to avoid
-
-- **Connecting the stack to Coolify's predefined network.** It puts the
-  internal SMTP injection API, NATS and Rspamd on a network every other Coolify
-  resource shares.
-- **arm64 servers.** The dashboard and links images are built for amd64 only.
-- **Routing the mail ports through Coolify's proxy.** SMTP authentication
-  needs the TLS session to reach the `smtp` container directly.
-
-Campaign sends, automation email steps, inbox replies and system mail through
-`RELOOP_API_KEY` call `https://reloop.example.com` from inside the stack, so
-the server must reach its own public address over HTTPS. They fail until
-Coolify has issued the certificate. To check, open a terminal on the `auth`
-container and run
-`wget -qO- https://reloop.example.com/api/auth/v1/get-session`: any response
-other than a connection or TLS error means it works.
 
 ---
 
@@ -16486,15 +16043,9 @@ You can self-host Reloop in production using several approaches:
 
 ## Platform Deployments
 
-Guides for Coolify, CapRover and a plain VPS are ready. Templates for the other platforms below are coming soon.
+The guide for a plain VPS is ready. Templates for the other platforms below are coming soon. Reloop does not ship a reverse proxy on any of them: your own proxy terminates TLS and [routes requests to the services](/docs/self-host/vps#reverse-proxy-routes).
 
 <CardGroup cols={3}>
-  <Card title="Coolify" icon="siCoolify" href="/self-host/coolify">
-    Deploy the full stack from a Docker Compose template on your Coolify server.
-  </Card>
-  <Card title="CapRover" icon="siCaprover" href="/self-host/caprover">
-    Deploy the full stack from a one-click template on your CapRover server.
-  </Card>
   <Card title="Dokploy" icon="siDocker" href="/self-host/dokploy">
     Easily deploy on your self-hosted Dokploy instance. (Coming Soon)
   </Card>
@@ -16662,13 +16213,12 @@ The Reloop stack consists of **20 application services** (3 frontends, 17 backen
 * **`inbound`**: Inbound MX SMTP processing receiver using KumoMTA.
 * **`spam`**: Anti-spam scoring backend using Rspamd (called by inbound over HTTP).
 
-### 3. Supporting Infrastructure (6)
+### 3. Supporting Infrastructure (5)
 * **PostgreSQL**: Stores persistent relational data, email delivery logs, and activity logs.
 * **Redis**: Coordinates task queues for BullMQ worker threads.
 * **MinIO**: S3-compliant file storage.
 * **NATS JetStream**: Real-time event broker.
 * **Mailpit**: SMTP sandbox mail catcher.
-* **Caddy**: High-performance reverse proxy and automatic SSL manager.
 
 ---
 
@@ -16705,6 +16255,8 @@ Markdown: https://reloop.sh/docs/self-host/vps.md
 
 The Reloop self-host installer takes a fresh VPS and turns it into a running Reloop deployment: it installs Docker, generates production secrets, writes the Compose stack, applies the database schema, starts every service, verifies it is healthy, and prints the DNS records you need to add.
 
+Reloop does not ship a reverse proxy. The installer publishes each HTTP service on `127.0.0.1`, and your own proxy (Nginx, Traefik, HAProxy, a cloud load balancer) terminates TLS and routes requests to them by path. See [Reverse proxy routes](#reverse-proxy-routes).
+
 ```bash
 curl -fsSL https://reloop.sh/install.sh | sudo bash
 ```
@@ -16732,7 +16284,8 @@ sudo bash install.sh
 | **CPU** | 2 vCPUs minimum, 4+ recommended |
 | **RAM** | 4 GB minimum, 8 GB recommended |
 | **Disk** | 35 GB minimum, 50 GB recommended |
-| **Ports** | `25`, `465`, `587` free, plus `80` and `443` unless you run [behind your own reverse proxy](#behind-an-existing-reverse-proxy) |
+| **Ports** | `25`, `465`, `587` free, plus the loopback ports in [Reverse proxy routes](#reverse-proxy-routes). Reloop does not take `80` or `443`; your proxy does |
+| **Reverse proxy** | Your own, on this host or in front of it. See [Reverse proxy routes](#reverse-proxy-routes) |
 | **Access** | root or sudo |
 
 > [!NOTE]
@@ -16747,12 +16300,9 @@ Many providers block outbound port `25` by default. Reloop still sends through t
 | Prompt | Purpose | Default |
 | :--- | :--- | :--- |
 | Primary Reloop domain | The hostname the dashboard and API are served on | - |
-| TLS contact email | Let's Encrypt expiry and account notices | - |
 | Database name | PostgreSQL database | `reloop` |
 | Database user | PostgreSQL role | `reloop` |
-| Run behind an existing reverse proxy | Serve plain HTTP on a local port for your own Caddy, Nginx or Traefik instead of taking `80` and `443`. See [Behind an existing reverse proxy](#behind-an-existing-reverse-proxy) | `no` |
-| Local port for your reverse proxy | Only asked behind a proxy. Reloop listens on `127.0.0.1` at this port | `8080` |
-| Configure automatic HTTPS | Let Caddy obtain and renew certificates. Behind your own proxy it asks whether that proxy serves Reloop over HTTPS instead | `yes` |
+| Does your reverse proxy serve Reloop over HTTPS | Sets the `https://` or `http://` scheme of the URLs Reloop puts in links and emails | `yes` |
 | Configure object storage | S3-compatible storage for file uploads | `no` |
 
 Everything else is generated: database and Redis passwords, the Better Auth secret, the internal service secret, the tracking and preferences secrets, and the webhook encryption key. They are written to `/opt/reloop/.env` with mode `0600`.
@@ -16768,13 +16318,12 @@ Enter the domain as a bare hostname: `reloop.example.com`, not `https://reloop.e
 ├── .env                 production configuration and secrets (0600, root)
 ├── admin-setup.key      one-time first-run setup key (0600, emptied after setup)
 ├── docker-compose.yml   the production stack
-├── Caddyfile            reverse proxy and TLS
 └── backups/             automatic database dumps taken before schema changes
 ```
 
-The stack runs 20 containers: 14 Reloop backend services, 2 frontends (dashboard, links), PostgreSQL, Redis, NATS and Caddy. Only Caddy (`80` and `443`, or `127.0.0.1:<port>` behind your own proxy) and the two mail transports (`25` inbound, `465`/`587` submission) publish host ports. The database and event bus stay on the internal Docker network.
+The stack runs 19 containers: 14 Reloop backend services, 2 frontends (dashboard, links), PostgreSQL, Redis and NATS. The HTTP services publish one port each on `127.0.0.1` for your reverse proxy, and the two mail transports (`25` inbound, `465`/`587` submission) publish theirs on every interface. The database and event bus stay on the internal Docker network.
 
-A self-hosted install deliberately leaves out the parts of Reloop that only make sense for the hosted service: the public documentation site (`/docs` redirects to reloop.sh), the credits and quota service, the public email-validation tools, the operator console, and bundled object storage. Sending is not metered.
+A self-hosted install deliberately leaves out the parts of Reloop that only make sense for the hosted service: the public documentation site, the credits and quota service, the public email-validation tools, the operator console, and bundled object storage. Sending is not metered.
 
 The installer writes `SELF_HOSTED=true` to `.env`, which turns off every plan limit: sending quotas, the inbox, domain and organization caps, and dedicated IP entitlements. Installations from before this setting existed need it added by hand: put `SELF_HOSTED=true` in `/opt/reloop/.env` and run `reloop restart`.
 
@@ -16813,85 +16362,80 @@ inbound.reloop.example.com    A    203.0.113.10
 reloop.example.com            TXT  "v=spf1 ip4:203.0.113.10 -all"
 ```
 
-- The apex record serves the dashboard, the API and the Let's Encrypt HTTP challenge.
+- The apex record serves the dashboard and the API.
 - `link.` serves click and open tracking plus the unsubscribe pages, and is the CNAME target for customer tracking domains.
 - `inbound.` is the MX target for mail your verified domains receive.
 - The SPF record authorises the server to send for the host domain, which is what the `include:` in each sending domain's SPF resolves to.
 
 These are separate from the SPF, DKIM, DMARC and MX records for the domains you send from. Those are generated per domain by Reloop. Add a domain under **Domains** in the dashboard and it shows the exact records. See [Connect a domain](/docs/guides/connect-domain). **Auto populate** only works on Reloop Cloud, because the Domain Connect template is tied to it, so add these records by hand with [manual setup](/docs/guides/connect-domain/manual-setup).
 
-You can run the installer before adding DNS. Caddy keeps retrying certificate issuance in the background and HTTPS starts working on its own once the records resolve. Follow it with `reloop logs proxy`.
+You can run the installer before adding DNS. Reloop is reachable once the records resolve and your reverse proxy holds certificates for both hostnames.
 
 ---
 
-## Behind an existing reverse proxy
+## Reverse proxy routes
 
-Use this when the server already runs Caddy, Nginx or Traefik on `80` and
-`443`, for example alongside other sites. Answer yes to **Run behind an
-existing reverse proxy**, or set `RELOOP_EXTERNAL_PROXY=true` for an
-unattended install. The installer then:
+Reloop is one origin made of many services. Your proxy owns ports `80` and
+`443`, the TLS certificates and their renewal, and forwards each request to
+the service that owns its path. Paths are forwarded unchanged: do not strip
+the prefix.
 
-- publishes the bundled Caddy on `127.0.0.1:<port>` only, over plain HTTP, and no longer needs `80` or `443`
-- keeps routing every Reloop path itself, so your proxy forwards whole hostnames
-- trusts `X-Forwarded-For` and `X-Forwarded-Proto` from private addresses, so Reloop sees the visitor's IP and the `https` scheme
+**`reloop.example.com`** (dashboard and API):
 
-Answer yes to **Does your proxy serve Reloop over HTTPS** if it does. That sets
-the `https://` URLs Reloop puts in links and emails.
-
-To move the port later, change `RELOOP_PROXY_PORT` in `/opt/reloop/.env` and
-run `reloop restart proxy`.
-
-### What your proxy needs to do
-
-| Hostname | Forward to | TLS certificate |
+| Path prefix | Service | Forward to |
 | :--- | :--- | :--- |
-| `reloop.example.com` | `http://127.0.0.1:8080` | Issued and renewed by your proxy |
-| `link.reloop.example.com` | `http://127.0.0.1:8080` | Issued and renewed by your proxy |
-| Customer tracking domains | `http://127.0.0.1:8080` | Issued on demand, see below |
+| `/dashboard` | dashboard | `127.0.0.1:3001` |
+| `/preferences`, `/redirect` | links | `127.0.0.1:3005` |
+| `/api/auth` | auth | `127.0.0.1:8001` |
+| `/api/domain` | domain | `127.0.0.1:8011` |
+| `/api/api-key` | api-key | `127.0.0.1:8012` |
+| `/api/webhook` | webhook | `127.0.0.1:8013` |
+| `/api/contacts` | contacts | `127.0.0.1:8014` |
+| `/api/mail` | mail | `127.0.0.1:8015` |
+| `/api/logs` | logs | `127.0.0.1:8016` |
+| `/api/workflow` | workflow | `127.0.0.1:8017` |
+| `/api/upload` | upload (only with [file uploads](#file-uploads)) | `127.0.0.1:8018` |
+| `/api/template` | template | `127.0.0.1:8019` |
+| `/api/email` | email | `127.0.0.1:8022` |
+| `/api/campaigns` | campaigns | `127.0.0.1:8027` |
+| `/api/inbox` | inbox | `127.0.0.1:8028` |
+| `/mcp`, `/.well-known/oauth-protected-resource` | mcp | `127.0.0.1:8029` |
+| `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | auth | `127.0.0.1:8001` |
+| anything else | - | Redirect to `/dashboard` |
 
-- **Keep the original `Host` header.** Reloop decides between the dashboard and the tracking site by hostname.
+**`link.reloop.example.com`** and every customer tracking domain:
+
+| Path prefix | Service | Forward to |
+| :--- | :--- | :--- |
+| `/api/mail` | mail | `127.0.0.1:8015` |
+| anything else | links | `127.0.0.1:3005` |
+
+The dashboard and auth containers listen on `3000` and `8000`, but they are
+published on the host as `3001` and `8001`, because other software often
+already holds those two defaults. Every other service uses the same port on
+both sides.
+
+`inbound.reloop.example.com` needs no route. It is only an MX target, and
+Reloop serves port `25` directly.
+
+Your proxy must also:
+
+- **Keep the original `Host` header.**
 - **Pass WebSocket upgrades.** Live email logs, the inbox and template collaboration use them.
-- **Set `X-Forwarded-For` and `X-Forwarded-Proto`.**
+- **Set `X-Forwarded-Proto`, and set `X-Forwarded-For` to the address it saw.** Overwrite the header rather than append to it: Reloop reads the right-most entry as the client, and sign-in rate limits only count per visitor when the header holds a single address. With more than one proxy in front of Reloop, set `TRUSTED_PROXY_HOPS` to their number.
+- **Allow request bodies of 25 MB.** Uploads and email attachments go up to 10 MB, and attachments grow by about a third when base64-encoded in an API request.
 
-`inbound.reloop.example.com` needs no proxy route. It is only an MX target,
-and Reloop serves port `25` directly.
+**Proxy on another machine.** The services listen on `127.0.0.1` only. To
+reach them from a load balancer or proxy on another host, set
+`RELOOP_BIND_ADDRESS` in `/opt/reloop/.env` to a private address of this
+server and run `reloop restart`. The services have no TLS of their own, so
+keep those ports closed to the internet with a firewall.
 
 **Custom tracking domains.** A customer can point their own hostname, such as
-`track.customer.com`, at `link.reloop.example.com` with a CNAME, and it needs a
-certificate as soon as it is added. Reloop answers Caddy's on-demand TLS check
-at `https://reloop.example.com/api/domain/v1/caddy/ask?domain=<hostname>`,
-returning `200` for an active tracking domain and `404` otherwise, so Caddy
-issues these automatically. Nginx and Traefik have no equivalent: add a route
-and certificate for each tracking domain yourself, or don't offer custom
+`track.customer.com`, at `link.reloop.example.com` with a CNAME. Reloop does
+not issue certificates: add each tracking domain to your proxy with the
+tracking routes above and a certificate of its own, or don't offer custom
 tracking domains.
-
-### Caddy
-
-```caddyfile
-{
-	on_demand_tls {
-		ask https://reloop.example.com/api/domain/v1/caddy/ask
-	}
-}
-
-reloop.example.com, link.reloop.example.com {
-	reverse_proxy 127.0.0.1:8080
-}
-
-https:// {
-	tls {
-		on_demand
-	}
-	reverse_proxy 127.0.0.1:8080
-}
-```
-
-Merge `on_demand_tls` into your existing global options block. The `https://`
-block catches every hostname your other sites don't claim, which is what lets
-tracking domains work; if you already have a catch-all site, route tracking
-domains from there instead. Caddy keeps the `Host` header, sets the forwarded
-headers and passes WebSockets without extra configuration, and renews its
-certificates itself.
 
 ### Nginx
 
@@ -16899,6 +16443,35 @@ certificates itself.
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
+}
+
+# Path prefix to Reloop service. An empty value redirects to the dashboard.
+map $uri $reloop_app {
+    default                                    "";
+    ~^/dashboard                               127.0.0.1:3001;
+    ~^/(preferences|redirect)                  127.0.0.1:3005;
+    ~^/api/auth                                127.0.0.1:8001;
+    ~^/\.well-known/oauth-authorization-server 127.0.0.1:8001;
+    ~^/\.well-known/openid-configuration       127.0.0.1:8001;
+    ~^/api/domain                              127.0.0.1:8011;
+    ~^/api/api-key                             127.0.0.1:8012;
+    ~^/api/webhook                             127.0.0.1:8013;
+    ~^/api/contacts                            127.0.0.1:8014;
+    ~^/api/mail                                127.0.0.1:8015;
+    ~^/api/logs                                127.0.0.1:8016;
+    ~^/api/workflow                            127.0.0.1:8017;
+    ~^/api/upload                              127.0.0.1:8018;
+    ~^/api/template                            127.0.0.1:8019;
+    ~^/api/email                               127.0.0.1:8022;
+    ~^/api/campaigns                           127.0.0.1:8027;
+    ~^/api/inbox                               127.0.0.1:8028;
+    ~^/mcp                                     127.0.0.1:8029;
+    ~^/\.well-known/oauth-protected-resource   127.0.0.1:8029;
+}
+
+map $uri $reloop_tracking {
+    default     127.0.0.1:3005;
+    ~^/api/mail 127.0.0.1:8015;
 }
 
 server {
@@ -16909,7 +16482,7 @@ server {
 
 server {
     listen 443 ssl;
-    server_name reloop.example.com link.reloop.example.com;
+    server_name reloop.example.com;
 
     ssl_certificate     /etc/letsencrypt/live/reloop.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/reloop.example.com/privkey.pem;
@@ -16917,28 +16490,48 @@ server {
     client_max_body_size 25m;
 
     location / {
-        proxy_pass http://127.0.0.1:8080;
+        if ($reloop_app = "") {
+            return 302 /dashboard;
+        }
+        proxy_pass http://$reloop_app;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name link.reloop.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/reloop.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/reloop.example.com/privkey.pem;
+
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://$reloop_tracking;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
 
 The certificate must cover both hostnames, for example
 `certbot certonly --nginx -d reloop.example.com -d link.reloop.example.com`.
-Certbot's timer renews it. `client_max_body_size` raises Nginx's 1 MB default:
-uploads and email attachments go up to 10 MB, and attachments grow by about a
-third when base64-encoded in an API request.
+Certbot's timer renews it. For a customer tracking domain, add its name to the
+second server's `server_name` and give it a certificate that covers it.
 
 ### Traefik
 
 Traefik usually runs in a container, where `127.0.0.1` is the Traefik container
-itself. Put Traefik on Reloop's Docker network and forward to the Reloop proxy
-container by name. In Traefik's compose file:
+itself. Put Traefik on Reloop's Docker network and forward to the Reloop
+containers by name. In Traefik's compose file:
 
 ```yaml
 services:
@@ -16951,45 +16544,97 @@ networks:
     external: true
 ```
 
-Then add a router and service, here with the file provider:
+Then add one router and service per row of the tables above, here with the
+file provider. Traefik prefers the longest rule, so the catch-all routers need
+no explicit priority:
 
 ```yaml
 http:
   routers:
-    reloop:
-      rule: Host(`reloop.example.com`) || Host(`link.reloop.example.com`)
-      entryPoints:
-        - websecure
-      service: reloop
+    reloop-dashboard:
+      rule: Host(`reloop.example.com`) && PathPrefix(`/dashboard`)
+      entryPoints: [websecure]
+      service: reloop-dashboard
       tls:
         certResolver: letsencrypt
+    reloop-auth:
+      rule: >-
+        Host(`reloop.example.com`) && (PathPrefix(`/api/auth`)
+        || PathPrefix(`/.well-known/oauth-authorization-server`)
+        || PathPrefix(`/.well-known/openid-configuration`))
+      entryPoints: [websecure]
+      service: reloop-auth
+      tls:
+        certResolver: letsencrypt
+    # ...one router per remaining API row...
+    reloop-root:
+      rule: Host(`reloop.example.com`)
+      entryPoints: [websecure]
+      middlewares: [reloop-to-dashboard]
+      service: reloop-dashboard
+      tls:
+        certResolver: letsencrypt
+    reloop-tracking-mail:
+      rule: Host(`link.reloop.example.com`) && PathPrefix(`/api/mail`)
+      entryPoints: [websecure]
+      service: reloop-mail
+      tls:
+        certResolver: letsencrypt
+    reloop-tracking:
+      rule: Host(`link.reloop.example.com`)
+      entryPoints: [websecure]
+      service: reloop-links
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    reloop-to-dashboard:
+      redirectRegex:
+        regex: ^https://reloop\.example\.com/.*
+        replacement: https://reloop.example.com/dashboard
   services:
-    reloop:
+    reloop-dashboard:
       loadBalancer:
         servers:
-          - url: http://reloop-proxy:80
+          - url: http://reloop-dashboard:3000
+    reloop-auth:
+      loadBalancer:
+        servers:
+          - url: http://reloop-auth:8000
+    reloop-mail:
+      loadBalancer:
+        servers:
+          - url: http://reloop-mail:8015
+    reloop-links:
+      loadBalancer:
+        servers:
+          - url: http://reloop-links:3005
 ```
 
 Replace `websecure` and `letsencrypt` with your own entry point and certificate
-resolver. Traefik passes the `Host` header and WebSockets by default and renews
-certificates through the resolver.
+resolver. Each container is named `reloop-<service>` and listens on the port in
+the tables, except `reloop-dashboard` (`3000`) and `reloop-auth` (`8000`), whose
+container ports differ from their host ports. Traefik passes the `Host` header and WebSockets by default and
+renews certificates through the resolver. It appends to `X-Forwarded-For`
+rather than overwriting it, which Reloop handles, with the sign-in rate-limit
+caveat above.
 
-The same applies to Caddy or Nginx running in a container: join the `reloop`
-network and forward to `http://reloop-proxy:80` instead of `127.0.0.1`.
+The same applies to any proxy running in a container: join the `reloop`
+network and forward to `http://reloop-<service>:<port>` instead of
+`127.0.0.1`.
 
 ---
 
 ## TLS certificates and mail ports
 
-| Hostname or port | With the bundled Caddy | Behind your own proxy |
-| :--- | :--- | :--- |
-| `reloop.example.com` | Let's Encrypt, issued and renewed by Caddy | Your proxy |
-| `link.reloop.example.com` | Let's Encrypt, issued and renewed by Caddy | Your proxy |
-| Customer tracking domains | Issued on demand and renewed by Caddy | Caddy on demand, or by hand |
-| Port `25`, `587`, `465` | Self-signed certificate, see below | Same |
+| Hostname or port | Certificate |
+| :--- | :--- |
+| `reloop.example.com` | Your reverse proxy |
+| `link.reloop.example.com` | Your reverse proxy |
+| Customer tracking domains | Your reverse proxy, one per domain |
+| Port `25`, `587`, `465` | Self-signed certificate, see below |
 
 The mail ports are published by Docker directly and never pass through the
-HTTP proxy, in either setup.
+HTTP proxy.
 
 | Port | Used by | Protocol |
 | :--- | :--- | :--- |
@@ -17029,9 +16674,7 @@ curl -fsSL https://reloop.sh/install.sh -o install.sh
 sudo bash install.sh --admin-key='your-long-random-key'
 ```
 
-`RELOOP_ADMIN_EMAIL` is only the TLS contact address; it does not preselect or
-create the administrator account. Self-host setup uses a password, not an
-emailed code. Reloop Cloud's one-time-code sign-in is unrelated and unchanged.
+Self-host setup uses a password, not an emailed code. Reloop Cloud's one-time-code sign-in is unrelated and unchanged.
 
 If the setup flow is unavailable after an account already exists,
 `apps/backend/admin/scripts/promote-admin.ts` remains available as a
@@ -17049,9 +16692,9 @@ The installer keeps both values across re-runs, so an update will not reopen
 registration. See [Closing registration](/docs/setup/backend/auth#closing-registration).
 
 If sign-in succeeds but the dashboard then answers `401` on every protected
-page, the services cannot reach the auth service over your public origin. Set
-`AUTH_INTERNAL_BASE_URL=http://auth:8000` in `/opt/reloop/.env` and run
-`reloop restart`. See [session validation between
+page, the services cannot reach the auth service. Check that
+`AUTH_INTERNAL_BASE_URL=http://auth:8000` is set in `/opt/reloop/.env` (the
+installer's default) and run `reloop restart`. See [session validation between
 services](/docs/setup/backend/auth#session-validation-between-services).
 
 ---
@@ -17074,12 +16717,10 @@ command.
 | `RELOOP_VERSION` | Image tag deployed for every service |
 | `RELOOP_DOMAIN` | Dashboard and API hostname |
 | `RELOOP_TRACKING_HOST` / `RELOOP_INBOUND_HOST` | `link.` and `inbound.` hostnames, derived from `RELOOP_DOMAIN` |
-| `RELOOP_ADMIN_EMAIL` | Let's Encrypt contact address only |
 | `RELOOP_PUBLIC_IP` | Address printed in the DNS records and SPF |
-| `RELOOP_HTTPS` | Whether Reloop is reached over `https://` |
-| `RELOOP_EXTERNAL_PROXY` / `RELOOP_PROXY_PORT` | Run behind your own proxy, and the local port it forwards to |
+| `RELOOP_HTTPS` | Whether your reverse proxy serves Reloop over `https://` |
+| `RELOOP_BIND_ADDRESS` | Address the HTTP services publish their ports on (default `127.0.0.1`). See [Reverse proxy routes](#reverse-proxy-routes) |
 | `BASE_URL` / `TRACKING_BASE_URL` | Public origins used in links and emails, generated from the values above |
-| `RELOOP_SITE_ADDRESS` / `RELOOP_TRACKING_SITE_ADDRESS` | Site addresses for the bundled Caddy, generated |
 | `POSTGRES_*`, `REDIS_PASSWORD`, `BETTER_AUTH_SECRET`, `RELOOP_INTERNAL_SECRET`, `TRACKING_SECRET`, `PREFERENCES_SECRET`, `WEBHOOK_ENCRYPTION_KEY` | Generated once and kept across re-runs. Back them up with the file and don't replace them by hand |
 | `SETUP_MODE` / `ADMIN_SETUP_KEY_FILE` | First-run setup state and the setup key path inside the auth container |
 | `DISABLE_SIGNUP` / `DISABLE_ORG_CREATION` | Close registration and organization creation |
@@ -17109,7 +16750,7 @@ reloop update
 This pulls the images for `RELOOP_VERSION`, dumps the database to
 `/opt/reloop/backups/pre-migration-<timestamp>.sql.gz`, applies the schema and
 recreates the containers that changed. It does not touch
-`docker-compose.yml`, the `Caddyfile` or the `reloop` command. To pick up
+`docker-compose.yml` or the `reloop` command. To pick up
 changes to those as well, re-run the install command and choose to redeploy with
 the existing configuration.
 
@@ -17143,7 +16784,6 @@ Every prompt has an environment variable, so the installer can run without a ter
 curl -fsSL https://reloop.sh/install.sh | sudo \
   RELOOP_NONINTERACTIVE=true \
   RELOOP_DOMAIN=reloop.example.com \
-  RELOOP_ADMIN_EMAIL=admin@example.com \
   RELOOP_PUBLIC_IP=203.0.113.10 \
   bash
 ```
@@ -17152,12 +16792,10 @@ curl -fsSL https://reloop.sh/install.sh | sudo \
 | :--- | :--- |
 | `RELOOP_NONINTERACTIVE` | Never prompt; fail if a required value is missing |
 | `RELOOP_DOMAIN` | Primary hostname |
-| `RELOOP_ADMIN_EMAIL` | TLS contact email |
 | `RELOOP_ADMIN_SETUP_KEY` | Optional administrator setup key override; equivalent to `--admin-key=` |
 | `RELOOP_DB_NAME` / `RELOOP_DB_USER` | Database name and role |
-| `RELOOP_HTTPS` | `yes` or `no`. Behind your own proxy, whether that proxy serves HTTPS |
-| `RELOOP_EXTERNAL_PROXY` | `yes` to run behind your own reverse proxy instead of taking `80` and `443` |
-| `RELOOP_PROXY_PORT` | Local port your proxy forwards to (default `8080`) |
+| `RELOOP_HTTPS` | `yes` or `no`: whether your reverse proxy serves Reloop over HTTPS |
+| `RELOOP_BIND_ADDRESS` | Address the HTTP services publish their ports on (default `127.0.0.1`) |
 | `RELOOP_S3` | `yes` to configure object storage, `no` to disable file uploads |
 | `RELOOP_S3_ENDPOINT` / `RELOOP_S3_ACCESS_KEY` / `RELOOP_S3_SECRET_KEY` | Object storage credentials |
 | `RELOOP_S3_BUCKET` / `RELOOP_S3_REGION` | Bucket and region |
@@ -17185,8 +16823,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/api-key` |
 | **Port** | `8012` |
-| **Local URL** | `https://local.reloop.sh/api/api-key` |
-| **Swagger UI** | `https://local.reloop.sh/api/api-key/openapi` |
+| **Local URL** | `http://localhost:3000/api/api-key` |
+| **Swagger UI** | `http://localhost:3000/api/api-key/openapi` |
 | **Stack** | Rust (axum) · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -17205,7 +16843,7 @@ Or `bun backend:dev` / `bun dev`. The service reads `.env` from `apps/backend/ap
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8012
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -17218,7 +16856,7 @@ Every variable has a default, so a missing `.env` still starts the service again
 | `PG_URL` | `postgresql://reloop:reloop123@localhost:5432/reloop` | Postgres |
 | `REDIS_URL` | `redis://:reloop123@localhost:6379` | Sessions, API key cache, rate limits |
 | `NATS_URL` | `nats://localhost:4222` | Key lifecycle and audit events |
-| `BASE_URL` | `https://local.reloop.sh` | Auth service for session checks |
+| `BASE_URL` | `http://localhost:3000` | Auth service for session checks |
 | `NODE_ENV` | `development` | `production`: JSON logs, HSTS, audit events tagged production. `development`: local self-signed TLS accepted |
 | `RELOOP_INTERNAL_SECRET` | (none) | Lets internal callers skip rate limits |
 | `API_RATE_LIMIT_MAX`, `API_RATE_LIMIT_WINDOW_SECONDS` | `600`, `60` | Requests per window |
@@ -17283,8 +16921,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root (Postgres + Redis via
 | :--- | :--- |
 | **Directory** | `apps/backend/auth` |
 | **Port** | `8000` |
-| **Local URL** | `https://local.reloop.sh/api/auth` |
-| **Swagger UI** | `https://local.reloop.sh/api/auth/openapi` |
+| **Local URL** | `http://localhost:3000/api/auth` |
+| **Swagger UI** | `http://localhost:3000/api/auth/openapi` |
 | **Stack** | ElysiaJS · Better Auth · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -17296,7 +16934,7 @@ bun be:auth:dev
 Or start every backend: `bun backend:dev` / `bun dev`.
 
 <Warning>
-Open the dashboard at `https://local.reloop.sh/dashboard`, not `localhost:3001`. Session cookies are scoped to `local.reloop.sh`. Local OTP is `888888`.
+Open the dashboard at `http://localhost:3000/dashboard`, not `localhost:3001`: only port `3000` routes `/api/auth` to this service. Local OTP is `888888`.
 </Warning>
 
 ## Environment
@@ -17310,7 +16948,7 @@ REDIS_URL=redis://:reloop123@localhost:6379
 
 # Better Auth
 BETTER_AUTH_SECRET=tENkVU4GrhckuRw4Bcfh93EWgXOFcszn
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 PORT=8000
 NODE_ENV=development
 
@@ -17336,7 +16974,7 @@ GITHUB_CLIENT_SECRET=
 | `PG_URL` | **YES** | `postgresql://...` | Shared Postgres from Docker |
 | `REDIS_URL` | **YES** | `redis://...` | Sessions and rate limits |
 | `BETTER_AUTH_SECRET` | **YES** | - | Session encryption key |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` | Public origin for OAuth / invites |
+| `BASE_URL` | **YES** | `http://localhost:3000` | Public origin for OAuth / invites |
 | `PORT` | **YES** | `8000` | Host port |
 | `NATS_URL` | **YES** | `nats://localhost:4222` | Event bus |
 | `DEFAULT_OTP` | No | - | Fixed sign-in code that skips the email. Honoured only when `NODE_ENV=development`, or on a self-host instance still in setup (`SETUP_MODE=true` and no account yet). Otherwise it is ignored, codes are random and emailed, and auth logs a warning at startup to remove it |
@@ -17465,8 +17103,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/campaigns` |
 | **Port** | `8027` |
-| **Local URL** | `https://local.reloop.sh/api/campaigns` |
-| **Swagger UI** | `https://local.reloop.sh/api/campaigns/openapi` |
+| **Local URL** | `http://localhost:3000/api/campaigns` |
+| **Swagger UI** | `http://localhost:3000/api/campaigns/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 ## Quick start
@@ -17485,7 +17123,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8027
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -17509,8 +17147,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/contacts` |
 | **Port** | `8014` |
-| **Local URL** | `https://local.reloop.sh/api/contacts` |
-| **Swagger UI** | `https://local.reloop.sh/api/contacts/openapi` |
+| **Local URL** | `http://localhost:3000/api/contacts` |
+| **Swagger UI** | `http://localhost:3000/api/contacts/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -17529,7 +17167,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8014
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 PREFERENCES_SECRET="reloop-preferences-secret-key-change-in-prod"
 NODE_ENV=development
@@ -17542,7 +17180,7 @@ NODE_ENV=development
 | `PG_URL` | **YES** | `postgresql://...` |
 | `REDIS_URL` | **YES** | `redis://...` |
 | `PORT` | **YES** | `8014` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
 | `PREFERENCES_SECRET` | Prod only | Dev default in `.env.dev` |
 
@@ -17600,8 +17238,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/credits` |
 | **Port** | `8023` |
-| **Local URL** | `https://local.reloop.sh/api/credits` |
-| **Swagger UI** | `https://local.reloop.sh/api/credits/openapi` |
+| **Local URL** | `http://localhost:3000/api/credits` |
+| **Swagger UI** | `http://localhost:3000/api/credits/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · NATS |
 
 ## Quick start
@@ -17683,8 +17321,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/domain` |
 | **Port** | `8011` |
-| **Local URL** | `https://local.reloop.sh/api/domain` |
-| **Swagger UI** | `https://local.reloop.sh/api/domain/openapi` |
+| **Local URL** | `http://localhost:3000/api/domain` |
+| **Swagger UI** | `http://localhost:3000/api/domain/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -17703,7 +17341,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8011
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 HOST_DOMAIN=reloop.sh
 DKIM_SELECTOR=reloop
 NATS_URL=nats://localhost:4222
@@ -17715,7 +17353,7 @@ NODE_ENV=development
 | `PG_URL` | **YES** | `postgresql://...` |
 | `REDIS_URL` | **YES** | `redis://...` |
 | `PORT` | **YES** | `8011` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `HOST_DOMAIN` | **YES** | `reloop.sh` |
 | `DKIM_SELECTOR` | **YES** | `reloop` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
@@ -17778,8 +17416,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/email` |
 | **Port** | `8022` |
-| **Local URL** | `https://local.reloop.sh/api/email` |
-| **Swagger UI** | `https://local.reloop.sh/api/email/openapi` |
+| **Local URL** | `http://localhost:3000/api/email` |
+| **Swagger UI** | `http://localhost:3000/api/email/openapi` |
 | **Stack** | ElysiaJS · Redis · NATS |
 
 ## Quick start
@@ -17797,7 +17435,7 @@ Or `bun backend:dev` / `bun dev`. In development, when neither `RELOOP_API_KEY` 
 ```bash
 EMAIL_PORT=8022
 PORT=8022
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 RELOOP_API_KEY=
 RELOOP_SENDER_DOMAIN=
@@ -17812,7 +17450,7 @@ NODE_ENV=development
 | Variable | Required | Default | Notes |
 | :--- | :--- | :--- | :--- |
 | `EMAIL_PORT` / `PORT` | **YES** | `8022` | Listening port |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` | Platform base URL |
+| `BASE_URL` | **YES** | `http://localhost:3000` | Platform base URL |
 | `NATS_URL` | **YES** | `nats://localhost:4222` | Event subscriptions |
 | `RELOOP_API_KEY` | One of | - | API key for the org that owns the sender domain(s); used by `reloop-email` |
 | `RELOOP_SENDER_DOMAIN` | With API key | - | System product mail From domain (auth, billing, invites) |
@@ -18067,8 +17705,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. That starts Docker i
 | :--- | :--- |
 | **Directory** | `apps/backend/inbox` |
 | **Port** | `8028` |
-| **Local URL** | `https://local.reloop.sh/api/inbox` |
-| **Swagger UI** | `https://local.reloop.sh/api/inbox/openapi` |
+| **Local URL** | `http://localhost:3000/api/inbox` |
+| **Swagger UI** | `http://localhost:3000/api/inbox/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -18087,7 +17725,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8028
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -18152,8 +17790,8 @@ Run [`bun setup`](/docs/setup) once so Postgres, Redis and NATS are up (`bun doc
 | :--- | :--- |
 | **Directory** | `apps/backend/logs` |
 | **Port** | `8016` |
-| **Local URL** | `https://local.reloop.sh/api/logs` |
-| **Swagger UI** | `https://local.reloop.sh/api/logs/openapi` |
+| **Local URL** | `http://localhost:3000/api/logs` |
+| **Swagger UI** | `http://localhost:3000/api/logs/openapi` |
 | **Stack** | Rust (axum) · PostgreSQL · Redis · NATS (JetStream) |
 
 ## Quick start
@@ -18172,7 +17810,7 @@ Or `bun backend:dev` / `bun dev`. The service reads `.env` from `apps/backend/lo
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8016
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -18185,7 +17823,7 @@ Every variable has a default, so a missing `.env` still starts the service again
 | `PG_URL` | `postgresql://reloop:reloop123@localhost:5432/reloop` | Postgres |
 | `REDIS_URL` | `redis://:reloop123@localhost:6379` | Sessions, API key cache, rate limits |
 | `NATS_URL` | `nats://localhost:4222` | Event bus |
-| `BASE_URL` | `https://local.reloop.sh` | Auth service for session checks |
+| `BASE_URL` | `http://localhost:3000` | Auth service for session checks |
 | `NODE_ENV` | `development` | `production`: JSON logs, HSTS, audit rows tagged production. `development`: local self-signed TLS accepted |
 | `EMAIL_RETENTION_MODE` | `dry-run` | Sent-email retention: `dry-run` reports, `enforce` deletes, `off` skips |
 | `REPUTATION_MIN_SENT`, `REPUTATION_BOUNCE_WARN`, `REPUTATION_BOUNCE_BLOCK`, `REPUTATION_COMPLAINT_WARN`, `REPUTATION_COMPLAINT_BLOCK` | `100`, `0.03`, `0.05`, `0.001`, `0.003` | Domain reputation thresholds |
@@ -18253,8 +17891,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. That starts Docker i
 | :--- | :--- |
 | **Directory** | `apps/backend/mail` |
 | **Port** | `8015` |
-| **Local URL** | `https://local.reloop.sh/api/mail` |
-| **Swagger UI** | `https://local.reloop.sh/api/mail/openapi` |
+| **Local URL** | `http://localhost:3000/api/mail` |
+| **Swagger UI** | `http://localhost:3000/api/mail/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 ## Quick start
@@ -18273,7 +17911,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8015
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 KUMOMTA_HTTP_URL=http://localhost:8020
 TRACKING_SECRET=reloop_tracking_secret_default_123
@@ -18361,7 +17999,7 @@ Key variables in `local/docker-compose.yml`:
 
 | Variable | Default |
 | :--- | :--- |
-| `BASE_URL` | `https://local.reloop.sh` |
+| `BASE_URL` | `http://localhost:3000` |
 | `NATS_URL` | `reloop-nats:4222` |
 | `SMTP_HOSTNAME` | `smtp.reloop.sh` |
 
@@ -18535,8 +18173,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/template` |
 | **Port** | `8019` |
-| **Local URL** | `https://local.reloop.sh/api/template` |
-| **Swagger UI** | `https://local.reloop.sh/api/template/openapi` |
+| **Local URL** | `http://localhost:3000/api/template` |
+| **Swagger UI** | `http://localhost:3000/api/template/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS |
 
 ## Quick start
@@ -18555,7 +18193,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8019
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -18565,7 +18203,7 @@ NODE_ENV=development
 | `PG_URL` | **YES** | `postgresql://...` |
 | `REDIS_URL` | **YES** | `redis://...` |
 | `PORT` | **YES** | `8019` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
 
 ## Commands
@@ -18621,8 +18259,8 @@ Run [`bun setup`](/docs/setup) once so MinIO is up (`bun docker:up`). Env files 
 | :--- | :--- |
 | **Directory** | `apps/backend/upload` |
 | **Port** | `8018` |
-| **Local URL** | `https://local.reloop.sh/api/upload` |
-| **Swagger UI** | `https://local.reloop.sh/api/upload/openapi` |
+| **Local URL** | `http://localhost:3000/api/upload` |
+| **Swagger UI** | `http://localhost:3000/api/upload/openapi` |
 | **Stack** | Rust (axum) · PostgreSQL · Redis · MinIO/S3 |
 
 ## Quick start
@@ -18641,7 +18279,7 @@ Or `bun backend:dev` / `bun dev`. The service reads `.env` from `apps/backend/up
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8018
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 S3_ENDPOINT=http://localhost:9010
 S3_ACCESS_KEY=reloop
 S3_SECRET_KEY=reloop123
@@ -18658,7 +18296,7 @@ Every variable has a default, so a missing `.env` still starts the service again
 | `PORT` | `8018` | HTTP port |
 | `PG_URL` | `postgresql://reloop:reloop123@localhost:5432/reloop` | Postgres |
 | `REDIS_URL` | `redis://:reloop123@localhost:6379` | Sessions, API key cache, rate limits |
-| `BASE_URL` | `https://local.reloop.sh` | Auth service for session checks |
+| `BASE_URL` | `http://localhost:3000` | Auth service for session checks |
 | `S3_ENDPOINT` | `http://localhost:9010` | MinIO locally, S3 in production |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `reloop` / `reloop123` | S3 credentials |
 | `S3_BUCKET` | `reloop-uploads` | Bucket |
@@ -18726,8 +18364,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/webhook` |
 | **Port** | `8013` |
-| **Local URL** | `https://local.reloop.sh/api/webhook` |
-| **Swagger UI** | `https://local.reloop.sh/api/webhook/openapi` |
+| **Local URL** | `http://localhost:3000/api/webhook` |
+| **Swagger UI** | `http://localhost:3000/api/webhook/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 ## Quick start
@@ -18747,7 +18385,7 @@ PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 WEBHOOK_ENCRYPTION_KEY=your-64-char-hex-key
 PORT=8013
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -18760,7 +18398,7 @@ NODE_ENV=development
 | `REDIS_URL` | **YES** | `redis://...` |
 | `WEBHOOK_ENCRYPTION_KEY` | Prod only | Dev key in `.env.dev` |
 | `PORT` | **YES** | `8013` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
 
 ## Commands
@@ -18819,9 +18457,9 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/workflow` |
 | **Port** | `8017` |
-| **Local URL** | `https://local.reloop.sh/api/workflow` |
-| **Swagger UI** | `https://local.reloop.sh/api/workflow/openapi` |
-| **Workbench** | `https://local.reloop.sh/api/workflow/jobs` |
+| **Local URL** | `http://localhost:3000/api/workflow` |
+| **Swagger UI** | `http://localhost:3000/api/workflow/openapi` |
+| **Workbench** | `http://localhost:3000/api/workflow/jobs` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 ## Quick start
@@ -18840,7 +18478,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8017
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 WEBHOOK_ENCRYPTION_KEY=your-64-char-hex-key
@@ -18854,7 +18492,7 @@ WEBHOOK_ENCRYPTION_KEY=your-64-char-hex-key
 | `PG_URL` | **YES** | `postgresql://...` |
 | `REDIS_URL` | **YES** | `redis://...` |
 | `PORT` | **YES** | `8017` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
 | `WEBHOOK_ENCRYPTION_KEY` | Same value as the webhook service | Dev key in `.env.dev` |
 | `WORKBENCH_USER` | Outside development | empty (dashboard disabled) |
@@ -18920,7 +18558,7 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/dashboard` |
 | **Port** | `3001` |
-| **Local URL** | `https://local.reloop.sh/dashboard` |
+| **Local URL** | `http://localhost:3000/dashboard` |
 | **Direct URL** | `http://localhost:3001/dashboard` |
 | **Stack** | TanStack Start · Vite · React 19 · Tailwind CSS |
 
@@ -18941,25 +18579,25 @@ bun frontend:dev
 Vite HMR serves the app on port `3001` with base path `/dashboard`.
 
 <Warning>
-Open `https://local.reloop.sh/dashboard`, not `localhost:3001`, so session cookies work with [auth](/docs/setup/backend/auth). Local OTP is `888888`.
+Open `http://localhost:3000/dashboard`, not `localhost:3001`: the web dev server on `3000` routes `/api/*` to [auth](/docs/setup/backend/auth) and the other backends, and port `3001` does not. Local OTP is `888888`.
 </Warning>
 
 ## Environment
 
-No committed `.env` is required for local same-origin use via Caddy. The auth client falls back to the browser origin when public URL vars are unset.
+No committed `.env` is required for local same-origin use through the [local gateway](/docs/setup/port#local-gateway). The auth client falls back to the browser origin when public URL vars are unset.
 
 Optional overrides:
 
 ```bash
-# Optional locally; browser origin is used when unset (via Caddy at local.reloop.sh).
+# Optional locally; browser origin is used when unset (http://localhost:3000 through the local gateway).
 # Required at Docker/image *build* time for production if you cannot rely on same-origin.
-# NEXT_PUBLIC_URL=https://local.reloop.sh
-# VITE_PUBLIC_URL=https://local.reloop.sh
+# NEXT_PUBLIC_URL=http://localhost:3000
+# VITE_PUBLIC_URL=http://localhost:3000
 
-NEXT_PUBLIC_WS_URL="wss://local.reloop.sh"
+# NEXT_PUBLIC_WS_URL="ws://localhost:3000"
 ```
 
-API calls use relative paths (`/api/*`) through Caddy, so no public API URL is required.
+API calls use relative paths (`/api/*`), routed by the local gateway in development and by your reverse proxy in production, so no public API URL is required.
 
 Auth (`@reloop/auth/client`) resolves the public origin as: `NEXT_PUBLIC_URL` / `VITE_PUBLIC_URL` → `window.location.origin`. For production Docker images you can pass `--build-arg NEXT_PUBLIC_URL=https://your-domain.com`; if omitted, the browser origin is used so same-host reverse-proxy deploys work without a rebuild.
 
@@ -19014,7 +18652,7 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/docs` |
 | **Port** | `3003` |
-| **Local URL** | `https://local.reloop.sh/docs` |
+| **Local URL** | `http://localhost:3000/docs` |
 | **Direct URL** | `http://localhost:3003` |
 | **Stack** | Next.js · MDX · Tailwind CSS |
 
@@ -19032,14 +18670,14 @@ Or start every frontend together:
 bun frontend:dev
 ```
 
-Turbopack serves the app on port `3003`. Prefer `https://local.reloop.sh/docs` when Caddy is running.
+Turbopack serves the app on port `3003`. Prefer `http://localhost:3000/docs`, served through the [local gateway](/docs/setup/port#local-gateway).
 
 ## Environment
 
 Committed local defaults live in `apps/frontend/docs/.env` (and `.env.dev`). Fresh clones already have them; `bun env:setup` / `bun setup` recreate or merge missing keys.
 
 ```bash
-NEXT_PUBLIC_URL=https://local.reloop.sh
+NEXT_PUBLIC_URL=http://localhost:3000
 ```
 
 | Variable | Required | Default |
@@ -19099,9 +18737,9 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/links` |
 | **Port** | `3005` |
-| **Preferences** | `https://local.reloop.sh/preferences` |
-| **Redirect** | `https://local.reloop.sh/redirect` |
-| **Open tracking** | `https://local.reloop.sh/api/mail/v1/track/open` |
+| **Preferences** | `http://localhost:3000/preferences` |
+| **Redirect** | `http://localhost:3000/redirect` |
+| **Open tracking** | `http://localhost:3000/api/mail/v1/track/open` |
 | **Stack** | Next.js · React 19 · Tailwind CSS |
 
 ## Quick start
@@ -19118,10 +18756,10 @@ Or start every frontend together:
 bun frontend:dev
 ```
 
-Turbopack serves the app on port `3005`. Prefer the `local.reloop.sh` URLs above when Caddy is running.
+Turbopack serves the app on port `3005`. Prefer the `http://localhost:3000` URLs above, served through the [local gateway](/docs/setup/port#local-gateway).
 
 <Warning>
-Use `https://local.reloop.sh/...`, not `localhost:3005`, so redirects and cookies match production-style hosts.
+Use `http://localhost:3000/...`, not `localhost:3005`, so redirects and cookies match the origin the other apps use.
 </Warning>
 
 ## Environment
@@ -19129,7 +18767,7 @@ Use `https://local.reloop.sh/...`, not `localhost:3005`, so redirects and cookie
 Committed local defaults live in `apps/frontend/links/.env` (and `.env.dev`). Fresh clones already have them; `bun env:setup` / `bun setup` recreate or merge missing keys.
 
 ```bash
-NEXT_PUBLIC_URL=https://local.reloop.sh
+NEXT_PUBLIC_URL=http://localhost:3000
 # Must match TRACKING_SECRET in the mail backend and REDIRECT_SECRET in auth/email backends
 REDIRECT_SECRET=reloop_tracking_secret_default_123
 
@@ -19165,7 +18803,7 @@ Preferences call [contacts](/docs/setup/backend/contacts) via `INTERNAL_API_URL`
 | **[Mail](/docs/setup/backend/mail)** | Injects `/redirect/[token]` click links and open pixels in outbound HTML |
 | **[Contacts](/docs/setup/backend/contacts)** | Powers preference page data |
 | **Open-tracking proxy** | Custom tracking domains CNAME here; pixels proxy to mail when `/api/mail` is not on the tracking host |
-| **Caddy** | Routes `/preferences*` and `/redirect*` to port `3005` |
+| **Local gateway** | The web dev server routes `/preferences*` and `/redirect*` to port `3005` |
 
 ## Commands
 
@@ -19212,7 +18850,7 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/web` |
 | **Port** | `3000` |
-| **Local URL** | `https://local.reloop.sh` |
+| **Local URL** | `http://localhost:3000` |
 | **Direct URL** | `http://localhost:3000` |
 | **Stack** | Next.js · React 19 · Tailwind CSS |
 
@@ -19230,10 +18868,10 @@ Or start every frontend together:
 bun frontend:dev
 ```
 
-Turbopack serves the app on port `3000`. Prefer `https://local.reloop.sh` when Caddy is running.
+Turbopack serves the app on port `3000`. In development it is also the [local gateway](/docs/setup/port#local-gateway) for the dashboard, docs, console and APIs.
 
 <Warning>
-Use `https://local.reloop.sh`, not `localhost:3000`, when testing flows that share cookies or link into the dashboard.
+Links into the dashboard and calls to `/api/*` only work while the service behind them is running; start the whole stack with `bun dev`.
 </Warning>
 
 ## Environment
@@ -19241,7 +18879,7 @@ Use `https://local.reloop.sh`, not `localhost:3000`, when testing flows that sha
 Committed local defaults live in `apps/frontend/web/.env` (and `.env.dev`). Fresh clones already have them; `bun env:setup` / `bun setup` recreate or merge missing keys.
 
 ```bash
-NEXT_PUBLIC_URL=https://local.reloop.sh
+NEXT_PUBLIC_URL=http://localhost:3000
 # Must match TRACKING_SECRET in the mail backend and REDIRECT_SECRET in auth/email backends
 REDIRECT_SECRET=reloop_tracking_secret_default_123
 ```
@@ -19278,15 +18916,16 @@ REDIRECT_SECRET=reloop_tracking_secret_default_123
 Source: https://reloop.sh/docs/setup
 Markdown: https://reloop.sh/docs/setup.md
 
-One command from the monorepo root. Full stack at `https://local.reloop.sh`.
+One command from the monorepo root. Full stack at `http://localhost:3000`.
+
+No hosts entry, TLS certificate or reverse proxy is needed. The web dev server on port `3000` is the local gateway: it serves the marketing site and forwards `/dashboard`, `/docs`, `/console`, `/api/<service>` and `/mcp` to the other services, so everything shares the `localhost` origin and its cookies. Each service also answers on its own port. See [Port](/docs/setup/port#local-gateway).
 
 ## Prerequisites
 
 | Tool | Notes |
 | :--- | :--- |
 | [Bun](https://bun.sh/get) | v1.3.0+ |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Postgres, Redis, Caddy, NATS, Mailpit |
-| [mkcert](https://github.com/FiloSottile/mkcert) | Local TLS (`brew install mkcert` on macOS) |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Postgres, Redis, NATS, Mailpit |
 | Git | Clone the repository |
 
 ## Quick start
@@ -19309,19 +18948,19 @@ bun dev
   </Tab>
 </Tabs>
 
-`bun setup` only pauses for sudo (hosts / mkcert trust) or a missing tool.
+`bun setup` only pauses for a missing tool.
 
 ## After setup
 
 <CardGroup cols={2}>
   <Card icon="browser" title="App">
-    Marketing site and entry point at `https://local.reloop.sh`
+    Marketing site and entry point at `http://localhost:3000`
   </Card>
   <Card icon="layout" title="Dashboard">
-    Product UI at `https://local.reloop.sh/dashboard`, not `localhost:3001`
+    Product UI at `http://localhost:3000/dashboard`
   </Card>
   <Card icon="book-open" title="Docs">
-    This documentation, served locally at `https://local.reloop.sh/docs`
+    This documentation, served locally at `http://localhost:3000/docs`
   </Card>
   <Card icon="mail-single" title="Mailpit">
     Captured outbound email at `http://localhost:8025`
@@ -19333,26 +18972,20 @@ Sign up with any email. Local OTP is always `888888`.
 </Tip>
 
 <Warning>
-Open `https://local.reloop.sh` (not `localhost`) so auth cookies work across services.
+Open the dashboard at `http://localhost:3000/dashboard`, not `localhost:3001`: only port `3000` routes `/api/*` to the backends. Keep the web dev server running (`bun dev` starts it).
 </Warning>
 
 ## What `bun setup` does
 
 <Steps>
   <Step title="Check Bun and Docker">
-    Verifies Bun v1.3+, Docker CLI, and a running daemon. Checks mkcert unless you pass `--skip-tls`.
-  </Step>
-  <Step title="Map the local domain">
-    Adds `127.0.0.1 local.reloop.sh` to `/etc/hosts` (sudo once if needed).
-  </Step>
-  <Step title="Generate TLS certs">
-    Creates trusted PEMs in `local/certs/` with mkcert for Caddy HTTPS.
+    Verifies Bun v1.3+, Docker CLI, and a running daemon.
   </Step>
   <Step title="Install dependencies">
     Runs `bun install` when `node_modules` is missing (or always with `--force`).
   </Step>
   <Step title="Write environment files">
-    Copies `.env.dev` → `.env` for backends, `packages/db`, and frontends.
+    Copies `.env.dev` → `.env` for backends, `packages/db`, and frontends. An older `.env` that still points at `https://local.reloop.sh` is moved to `http://localhost:3000`.
   </Step>
   <Step title="Start Docker and wait for Postgres">
     Brings up core infra, then waits until Postgres is healthy.
@@ -19369,8 +19002,6 @@ Open `https://local.reloop.sh` (not `localhost`) so auth cookies work across ser
 | `--start` | Run `bun dev` when setup finishes |
 | `--force` | Re-run `bun install` even if `node_modules` exists |
 | `--skip-docker` | Skip Docker and `db:push` |
-| `--skip-hosts` | Skip the `/etc/hosts` entry |
-| `--skip-tls` | Skip cert generation (existing PEMs required) |
 
 ## Manual setup
 
@@ -19388,35 +19019,12 @@ cd reloop
 bun install
 ```
   </Step>
-  <Step title="Map local domain">
-```bash
-echo "127.0.0.1 local.reloop.sh" | sudo tee -a /etc/hosts
-```
-
-Windows (PowerShell as Administrator):
-
-```powershell
-Add-Content -Path $env:windir\System32\drivers\etc\hosts -Value "127.0.0.1`tlocal.reloop.sh"
-```
-  </Step>
-  <Step title="Generate TLS certs">
-Caddy serves HTTPS from `local/certs/` (gitignored). Generate once:
-
-```bash
-brew install mkcert   # macOS
-mkcert -install
-mkdir -p local/certs
-mkcert -cert-file local/certs/local.reloop.sh.pem \
-  -key-file local/certs/local.reloop.sh-key.pem \
-  local.reloop.sh "*.local.reloop.sh"
-```
-  </Step>
   <Step title="Start Docker">
 ```bash
 bun docker:up
 ```
 
-Free **80**, **443**, **5432**, **6379**, **25**, **465**, and **587** first. See [Port](/docs/setup/port).
+Free **5432**, **6379**, **25**, **465**, and **587** first. See [Port](/docs/setup/port).
   </Step>
   <Step title="Initialize database">
 Wait for Postgres, then:
@@ -19472,7 +19080,7 @@ bun backend:dev    # backends only
 
 <CardGroup cols={2}>
   <Card icon="globe" title="Port reference" href="/setup/port">
-    Local ports and Caddy gateway routes
+    Local ports and local gateway routes
   </Card>
   <Card icon="shapes" title="Overview" href="/setup/overview">
     Monorepo layout and tech stack
@@ -19494,7 +19102,7 @@ Markdown: https://reloop.sh/docs/setup/overview.md
 
 Reloop is a Bun monorepo with Next.js frontends, ElysiaJS microservices, shared packages, and Docker infrastructure.
 
-Local URL: `https://local.reloop.sh`. Bootstrap with [`bun setup`](/docs/setup).
+Local URL: `http://localhost:3000`. Bootstrap with [`bun setup`](/docs/setup).
 
 ## Structure
 
@@ -19504,7 +19112,7 @@ reloop/
 │   ├── backend/         # ElysiaJS APIs + KumoMTA (smtp, inbound)
 │   └── frontend/        # web, dashboard, docs, links, console
 ├── packages/            # @reloop/ui, @reloop/db, @reloop/bus, …
-└── local/               # Docker Compose, Caddy, TLS, bun setup
+└── local/               # Docker Compose, TLS certs, bun setup
 ```
 
 | Path | Role |
@@ -19512,7 +19120,7 @@ reloop/
 | `apps/frontend/*` | Product UI and docs sites |
 | `apps/backend/*` | HTTP APIs and mail edge |
 | `packages/*` | Shared libraries |
-| `local/` | Compose stack, Caddy, [`bun setup`](/docs/setup) |
+| `local/` | Compose stack, [`bun setup`](/docs/setup) |
 
 ## Frontend apps
 
@@ -19590,7 +19198,7 @@ Stack: [ElysiaJS](https://elysiajs.com/), [Better Auth](https://www.better-auth.
 
 ## Data & infrastructure
 
-Started by `bun docker:up` (Postgres, Redis, Caddy, Mailpit, MinIO, NATS, spam, SMTP, inbound).
+Started by `bun docker:up` (Postgres, Redis, Mailpit, MinIO, NATS, spam, SMTP, inbound). There is no reverse proxy: the web dev server on `3000` routes to the other services, see [Local gateway](/docs/setup/port#local-gateway).
 
 <CardGroup cols={2}>
   <Card icon="database" title="PostgreSQL" href="https://www.postgresql.org/">
@@ -19607,9 +19215,6 @@ Started by `bun docker:up` (Postgres, Redis, Caddy, Mailpit, MinIO, NATS, spam, 
   </Card>
   <Card icon="share-nodes" title="NATS" href="https://nats.io/">
     Event bus (`4222`)
-  </Card>
-  <Card icon="globe" title="Caddy" href="https://caddyserver.com/">
-    TLS proxy for `local.reloop.sh`
   </Card>
   <Card icon="mail-single" title="Mailpit">
     Captured mail UI at `http://localhost:8025`
@@ -19665,7 +19270,7 @@ Started by `bun docker:up` (Postgres, Redis, Caddy, Mailpit, MinIO, NATS, spam, 
 Source: https://reloop.sh/docs/setup/port
 Markdown: https://reloop.sh/docs/setup/port.md
 
-Use `https://local.reloop.sh` for day-to-day work. Caddy routes traffic and keeps auth cookies scoped correctly.
+Use `http://localhost:3000` for day-to-day work: one origin for the site, the dashboard and every API. The web dev server on that port is the [local gateway](#local-gateway); each service also answers directly on its own port.
 
 ## Free these ports first
 
@@ -19673,8 +19278,8 @@ Stop anything already bound before `bun docker:up`.
 
 | Required for | Ports | Service |
 | :--- | :--- | :--- |
-| `bun docker:up` | `80`, `443` | Caddy |
-| | `5432` | PostgreSQL |
+| `bun dev` | `3000`–`3005`, `8000`–`8029` | Frontends and APIs, listed below |
+| `bun docker:up` | `5432` | PostgreSQL |
 | | `6379` | Redis |
 | | `9010` | MinIO (API) |
 | | `25`, `465`, `587` | SMTP / inbound |
@@ -19683,30 +19288,47 @@ Stop anything already bound before `bun docker:up`.
 Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already bound there.
 </Tip>
 
-## Unified Gateway
+## Local gateway
+
+There is no reverse proxy, hosts entry or TLS certificate locally. In
+development the web app (`apps/frontend/web`, port `3000`) forwards these
+path prefixes to the services, paths unchanged and WebSockets included, so
+the browser only ever talks to `http://localhost:3000`. The table lives in
+`apps/frontend/web/src/lib/local-gateway.ts`; add a row there when you add a
+service. Anything not listed is the web app itself.
 
 | Route | Service | Port |
 | :--- | :--- | :--- |
-| `https://local.reloop.sh/` | [Web](/docs/setup/frontend/web) | `3000` |
-| `https://local.reloop.sh/dashboard` | [Dashboard](/docs/setup/frontend/dashboard) | `3001` |
-| `https://local.reloop.sh/console` | Console | `3002` |
-| `https://local.reloop.sh/docs` | [Docs](/docs/setup/frontend/docs) | `3003` |
-| `https://local.reloop.sh/preferences` | [Links](/docs/setup/frontend/links) | `3005` |
-| `https://local.reloop.sh/api/auth` | [Auth](/docs/setup/backend/auth) | `8000` |
-| `https://local.reloop.sh/api/domain` | [Domain](/docs/setup/backend/domain) | `8011` |
-| `https://local.reloop.sh/api/api-key` | [API Key](/docs/setup/backend/api-key) | `8012` |
-| `https://local.reloop.sh/api/webhook` | [Webhook](/docs/setup/backend/webhook) | `8013` |
-| `https://local.reloop.sh/api/contacts` | [Contacts](/docs/setup/backend/contacts) | `8014` |
-| `https://local.reloop.sh/api/mail` | [Mail](/docs/setup/backend/mail) | `8015` |
-| `https://local.reloop.sh/api/logs` | [Logs](/docs/setup/backend/logs) | `8016` |
-| `https://local.reloop.sh/api/workflow` | [Workflow](/docs/setup/backend/workflow) | `8017` |
-| `https://local.reloop.sh/api/upload` | [Upload](/docs/setup/backend/upload) | `8018` |
-| `https://local.reloop.sh/api/template` | [Template](/docs/setup/backend/template) | `8019` |
-| `https://local.reloop.sh/api/campaigns` | [Campaigns](/docs/setup/backend/campaigns) | `8027` |
-| `https://local.reloop.sh/api/inbox` | [Inbox](/docs/setup/backend/inbox) | `8028` |
-| `https://local.reloop.sh/api/email` | [Email](/docs/setup/backend/email) | `8022` |
-| `https://local.reloop.sh/api/credits` | [Credits](/docs/setup/backend/credits) | `8023` |
-| `https://local.reloop.sh/api/admin` | Admin | `8024` |
+| `http://localhost:3000/` | [Web](/docs/setup/frontend/web) | `3000` |
+| `http://localhost:3000/dashboard` | [Dashboard](/docs/setup/frontend/dashboard) | `3001` |
+| `http://localhost:3000/console` | Console | `3002` |
+| `http://localhost:3000/docs` | [Docs](/docs/setup/frontend/docs) | `3003` |
+| `http://localhost:3000/preferences`, `/redirect` | [Links](/docs/setup/frontend/links) | `3005` |
+| `http://localhost:3000/api/auth` | [Auth](/docs/setup/backend/auth) | `8000` |
+| `http://localhost:3000/api/domain` | [Domain](/docs/setup/backend/domain) | `8011` |
+| `http://localhost:3000/api/api-key` | [API Key](/docs/setup/backend/api-key) | `8012` |
+| `http://localhost:3000/api/webhook` | [Webhook](/docs/setup/backend/webhook) | `8013` |
+| `http://localhost:3000/api/contacts` | [Contacts](/docs/setup/backend/contacts) | `8014` |
+| `http://localhost:3000/api/mail` | [Mail](/docs/setup/backend/mail) | `8015` |
+| `http://localhost:3000/api/logs` | [Logs](/docs/setup/backend/logs) | `8016` |
+| `http://localhost:3000/api/workflow` | [Workflow](/docs/setup/backend/workflow) | `8017` |
+| `http://localhost:3000/api/upload` | [Upload](/docs/setup/backend/upload) | `8018` |
+| `http://localhost:3000/api/template` | [Template](/docs/setup/backend/template) | `8019` |
+| `http://localhost:3000/api/campaigns` | [Campaigns](/docs/setup/backend/campaigns) | `8027` |
+| `http://localhost:3000/api/inbox` | [Inbox](/docs/setup/backend/inbox) | `8028` |
+| `http://localhost:3000/api/email` | [Email](/docs/setup/backend/email) | `8022` |
+| `http://localhost:3000/api/credits` | [Credits](/docs/setup/backend/credits) | `8023` |
+| `http://localhost:3000/api/admin` | Admin | `8024` |
+| `http://localhost:3000/api/tools`, `/api/tool` | Tools | `8026` |
+| `http://localhost:3000/mcp`, `/.well-known/oauth-protected-resource` | MCP | `8029` |
+| `http://localhost:3000/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | [Auth](/docs/setup/backend/auth) | `8000` |
+
+The gateway only exists under `next dev`. A production deploy routes the same
+prefixes with a real proxy: see the [VPS guide](/docs/self-host/vps#reverse-proxy-routes).
+
+Backends validate sessions against auth on `http://localhost:8000` directly
+(`AUTH_INTERNAL_BASE_URL` in each `.env.dev`), so an API called on its own
+port works without the gateway.
 
 ## Frontend
 
@@ -19720,7 +19342,7 @@ Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already boun
 
 ## Backend APIs
 
-| Service | Caddy route | Port |
+| Service | Route | Port |
 | :--- | :--- | :--- |
 | [Auth](/docs/setup/backend/auth) | `/api/auth` | `8000` |
 | [Domain](/docs/setup/backend/domain) | `/api/domain` | `8011` |
@@ -19742,7 +19364,6 @@ Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already boun
 
 | Service | Port | Notes |
 | :--- | :--- | :--- |
-| Caddy | `80`, `443` | Reverse proxy / TLS |
 | Mailpit | `8025` | `http://localhost:8025` (captured outbound mail) |
 | [SMTP](/docs/setup/backend/smtp) (outbound) | `465`, `587`, `2025`, `2465`, `2587`, `8020` | KumoMTA |
 | [Inbound](/docs/setup/backend/inbound) (MX) | `25`, `8030` | KumoMTA |

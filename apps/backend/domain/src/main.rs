@@ -1,6 +1,6 @@
 //! Reloop domain service: sending domains, their DNS records and
 //! verification, Domain Connect, bring-your-own SMTP relays, and the
-//! internal endpoints KumoMTA, Dovecot and Caddy call. Served under
+//! internal endpoints KumoMTA and Dovecot call. Served under
 //! `/api/domain`.
 //!
 //! Start here, then read `app.rs` for the route table. Layout:

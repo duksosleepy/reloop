@@ -8,8 +8,6 @@
 		"requirements",
 		"services",
 		"---Cloud Providers---",
-		"coolify",
-		"caprover",
 		"dokploy",
 		"vps",
 		"vercel",

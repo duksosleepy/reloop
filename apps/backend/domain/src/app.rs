@@ -104,9 +104,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 /// All routes, relative to [`PREFIX`]. axum matches static segments before
 /// `{domain_id}`, as the TS registration order did.
 pub fn router() -> Router<AppState> {
-	use routes::{
-		caddy, domain_connect, domains, landing, mta, sending_ips, smtp_providers, verify,
-	};
+	use routes::{domain_connect, domains, landing, mta, sending_ips, smtp_providers, verify};
 
 	Router::new()
 		.route("/", get(landing::landing))
@@ -172,8 +170,6 @@ pub fn router() -> Router<AppState> {
 			"/v1/domain-connect/callback",
 			get(domain_connect::callback::callback),
 		)
-		// Caddy on-demand TLS (routes/caddy/*).
-		.route("/v1/caddy/ask", get(caddy::ask::caddy_ask))
 		// KumoMTA / Dovecot (routes/mta/*).
 		.route("/v1/verify", post(mta::verify::verify_sender))
 		.route("/v1/smtp-auth", post(mta::smtp_auth::smtp_auth))

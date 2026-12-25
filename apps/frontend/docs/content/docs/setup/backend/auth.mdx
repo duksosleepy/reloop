@@ -17,8 +17,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root (Postgres + Redis via
 | :--- | :--- |
 | **Directory** | `apps/backend/auth` |
 | **Port** | `8000` |
-| **Local URL** | `https://local.reloop.sh/api/auth` |
-| **Swagger UI** | `https://local.reloop.sh/api/auth/openapi` |
+| **Local URL** | `http://localhost:3000/api/auth` |
+| **Swagger UI** | `http://localhost:3000/api/auth/openapi` |
 | **Stack** | ElysiaJS · Better Auth · PostgreSQL · Redis · NATS |
 
 
@@ -31,7 +31,7 @@ bun be:auth:dev
 Or start every backend: `bun backend:dev` / `bun dev`.
 
 <Warning>
-Open the dashboard at `https://local.reloop.sh/dashboard`, not `localhost:3001`. Session cookies are scoped to `local.reloop.sh`. Local OTP is `888888`.
+Open the dashboard at `http://localhost:3000/dashboard`, not `localhost:3001`: only port `3000` routes `/api/auth` to this service. Local OTP is `888888`.
 </Warning>
 
 
@@ -46,7 +46,7 @@ REDIS_URL=redis://:reloop123@localhost:6379
 
 # Better Auth
 BETTER_AUTH_SECRET=tENkVU4GrhckuRw4Bcfh93EWgXOFcszn
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 PORT=8000
 NODE_ENV=development
 
@@ -72,7 +72,7 @@ GITHUB_CLIENT_SECRET=
 | `PG_URL` | **YES** | `postgresql://...` | Shared Postgres from Docker |
 | `REDIS_URL` | **YES** | `redis://...` | Sessions and rate limits |
 | `BETTER_AUTH_SECRET` | **YES** | - | Session encryption key |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` | Public origin for OAuth / invites |
+| `BASE_URL` | **YES** | `http://localhost:3000` | Public origin for OAuth / invites |
 | `PORT` | **YES** | `8000` | Host port |
 | `NATS_URL` | **YES** | `nats://localhost:4222` | Event bus |
 | `DEFAULT_OTP` | No | - | Fixed sign-in code that skips the email. Honoured only when `NODE_ENV=development`, or on a self-host instance still in setup (`SETUP_MODE=true` and no account yet). Otherwise it is ignored, codes are random and emailed, and auth logs a warning at startup to remove it |

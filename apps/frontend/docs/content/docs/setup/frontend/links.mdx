@@ -17,9 +17,9 @@ Run [`bun setup`](/docs/setup) once from the monorepo root before starting indiv
 | :--- | :--- |
 | **Directory** | `apps/frontend/links` |
 | **Port** | `3005` |
-| **Preferences** | `https://local.reloop.sh/preferences` |
-| **Redirect** | `https://local.reloop.sh/redirect` |
-| **Open tracking** | `https://local.reloop.sh/api/mail/v1/track/open` |
+| **Preferences** | `http://localhost:3000/preferences` |
+| **Redirect** | `http://localhost:3000/redirect` |
+| **Open tracking** | `http://localhost:3000/api/mail/v1/track/open` |
 | **Stack** | Next.js · React 19 · Tailwind CSS |
 
 
@@ -37,10 +37,10 @@ Or start every frontend together:
 bun frontend:dev
 ```
 
-Turbopack serves the app on port `3005`. Prefer the `local.reloop.sh` URLs above when Caddy is running.
+Turbopack serves the app on port `3005`. Prefer the `http://localhost:3000` URLs above, served through the [local gateway](/docs/setup/port#local-gateway).
 
 <Warning>
-Use `https://local.reloop.sh/...`, not `localhost:3005`, so redirects and cookies match production-style hosts.
+Use `http://localhost:3000/...`, not `localhost:3005`, so redirects and cookies match the origin the other apps use.
 </Warning>
 
 
@@ -49,7 +49,7 @@ Use `https://local.reloop.sh/...`, not `localhost:3005`, so redirects and cookie
 Committed local defaults live in `apps/frontend/links/.env` (and `.env.dev`). Fresh clones already have them; `bun env:setup` / `bun setup` recreate or merge missing keys.
 
 ```bash
-NEXT_PUBLIC_URL=https://local.reloop.sh
+NEXT_PUBLIC_URL=http://localhost:3000
 # Must match TRACKING_SECRET in the mail backend and REDIRECT_SECRET in auth/email backends
 REDIRECT_SECRET=reloop_tracking_secret_default_123
 
@@ -87,7 +87,7 @@ Preferences call [contacts](/docs/setup/backend/contacts) via `INTERNAL_API_URL`
 | **[Mail](/docs/setup/backend/mail)** | Injects `/redirect/[token]` click links and open pixels in outbound HTML |
 | **[Contacts](/docs/setup/backend/contacts)** | Powers preference page data |
 | **Open-tracking proxy** | Custom tracking domains CNAME here; pixels proxy to mail when `/api/mail` is not on the tracking host |
-| **Caddy** | Routes `/preferences*` and `/redirect*` to port `3005` |
+| **Local gateway** | The web dev server routes `/preferences*` and `/redirect*` to port `3005` |
 
 
 ## Commands

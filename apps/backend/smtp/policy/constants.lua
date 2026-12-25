@@ -1,7 +1,7 @@
 local constants = {}
 
 constants.env = os.getenv("NODE_ENV") or os.getenv("KUMOMTA_ENV") or "production"
-constants.base_url = os.getenv("BASE_URL") or "https://local.reloop.sh"
+constants.base_url = os.getenv("BASE_URL") or "http://localhost:3000"
 -- Click/open entrypoints when no custom tracking domain: links app host, not API host.
 local tracking_base = os.getenv("TRACKING_BASE_URL") or os.getenv("TRACKING_DOMAIN")
 if not tracking_base or tracking_base == "" then
@@ -23,7 +23,7 @@ if not hostname or hostname == "" then
   hostname = constants.base_url:match("https?://([^/:]+)")
 end
 if not hostname or hostname == "" or hostname:match("^%x+$") then
-  hostname = "local.reloop.sh"
+  hostname = "localhost"
 end
 constants.hostname = hostname
 

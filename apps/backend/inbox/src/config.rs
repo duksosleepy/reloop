@@ -86,7 +86,7 @@ impl Config {
 				"postgresql://reloop:reloop123@localhost:5432/reloop",
 			),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			node_env: env_or("NODE_ENV", "development"),
 			node_tls_reject_unauthorized: env_or("NODE_TLS_REJECT_UNAUTHORIZED", "0"),
 			nats_url: env_or("NATS_URL", "nats://localhost:4222"),

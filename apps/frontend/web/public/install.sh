@@ -10,11 +10,9 @@ ASSET_BASE_URL="${RELOOP_INSTALL_BASE_URL:-https://raw.githubusercontent.com/rel
 
 RELOOP_VERSION="${RELOOP_VERSION:-}"
 RELOOP_DOMAIN="${RELOOP_DOMAIN:-}"
-RELOOP_ADMIN_EMAIL="${RELOOP_ADMIN_EMAIL:-}"
 RELOOP_PUBLIC_IP="${RELOOP_PUBLIC_IP:-}"
 RELOOP_HTTPS="${RELOOP_HTTPS:-}"
-RELOOP_EXTERNAL_PROXY="${RELOOP_EXTERNAL_PROXY:-}"
-RELOOP_PROXY_PORT="${RELOOP_PROXY_PORT:-}"
+RELOOP_BIND_ADDRESS="${RELOOP_BIND_ADDRESS:-}"
 POSTGRES_DB="${RELOOP_DB_NAME:-}"
 POSTGRES_USER="${RELOOP_DB_USER:-}"
 RELOOP_S3="${RELOOP_S3:-}"
@@ -44,14 +42,21 @@ EXISTING_ACTION="${RELOOP_EXISTING:-}"
 HEALTH_TIMEOUT="${RELOOP_HEALTH_TIMEOUT:-240}"
 HEALTH_TIMEOUT_FOLLOWUP="${RELOOP_HEALTH_TIMEOUT_FOLLOWUP:-60}"
 
-REQUIRED_PORTS=(80 443 25 465 587)
+# Reloop ships no reverse proxy, so it does not take 80 or 443. The HTTP
+# services publish these ports on RELOOP_BIND_ADDRESS for your own proxy.
+# The dashboard and auth containers listen on 3000 and 8000; the host side is
+# 3001 and 8001 so they do not collide with other apps on those defaults.
+HTTP_SERVICE_PORTS=(3001 3005 8001 8011 8012 8013 8014 8015 8016 8017 8018 8019 8022 8027 8028 8029)
+REQUIRED_PORTS=(25 465 587 "${HTTP_SERVICE_PORTS[@]}")
 declare -A PORT_PURPOSE=(
-	[80]="HTTP: ACME challenges and the redirect to HTTPS"
-	[443]="HTTPS: the Reloop dashboard and API"
 	[25]="SMTP: inbound mail delivered to your domains"
 	[465]="SMTPS: outbound submission"
 	[587]="Submission: outbound submission with STARTTLS"
 )
+for http_port in "${HTTP_SERVICE_PORTS[@]}"; do
+	PORT_PURPOSE[$http_port]="HTTP: a Reloop service your reverse proxy routes to"
+done
+unset http_port
 
 ASSET_DIR=""
 SELF_DIR=""
@@ -97,8 +102,7 @@ fetch_assets() {
 	local f
 	for f in lib/common.sh lib/prompts.sh lib/preflight.sh lib/docker.sh \
 		lib/config.sh lib/deploy.sh lib/health.sh lib/dns.sh \
-		templates/docker-compose.yml templates/Caddyfile templates/Caddyfile.http \
-		templates/reloop; do
+		templates/docker-compose.yml templates/reloop; do
 		curl -fsSL --proto "$proto" --proto-redir "$proto" \
 			--retry 3 --retry-delay 2 --max-time 120 \
 			-o "$ASSET_DIR/$f" "$ASSET_BASE_URL/$f" ||
@@ -149,7 +153,7 @@ print_summary() {
 	printf '\nNAME values are relative to the %s zone.\n' "$apex"
 
 	printf '\nWhat each record is for:\n'
-	printf '  %-38s dashboard, API and Let'"'"'s Encrypt validation\n' "$RELOOP_DOMAIN"
+	printf '  %-38s dashboard and API\n' "$RELOOP_DOMAIN"
 	printf '  %-38s click and open tracking, unsubscribe pages\n' "$RELOOP_TRACKING_HOST"
 	printf '  %-38s MX target for mail your domains receive\n' "$RELOOP_INBOUND_HOST"
 	printf '  %-38s authorises this server to send for the host domain\n' "SPF TXT"
@@ -157,17 +161,12 @@ print_summary() {
 	printf '\nOnce DNS propagates, Reloop will be available at:\n'
 	printf '%s://%s\n' "$RELOOP_SCHEME" "$RELOOP_DOMAIN"
 
-	if [ "$RELOOP_EXTERNAL_PROXY" = "yes" ]; then
-		printf '\nReverse proxy: Reloop listens on http://127.0.0.1:%s\n' "$RELOOP_PROXY_PORT"
-		printf 'Route %s and %s to it, keeping the original Host header.\n' "$RELOOP_DOMAIN" "$RELOOP_TRACKING_HOST"
-		printf 'Your proxy owns their TLS certificates and renewal.\n'
-		printf 'Setup guide: https://reloop.sh/docs/self-host/vps#behind-an-existing-reverse-proxy\n'
-	elif [ "$RELOOP_HTTPS" = "yes" ]; then
-		printf '\nHTTPS: Caddy requests a certificate as soon as %s resolves to\n' "$RELOOP_DOMAIN"
-		printf '%s. It retries automatically. No action needed after DNS is added.\n' "$RELOOP_PUBLIC_IP"
-		printf 'Watch it happen with:  reloop logs proxy\n'
-	else
-		printf '\nHTTPS is disabled. Reloop is served over plain HTTP on port 80.\n'
+	printf '\nReverse proxy: not included. The Reloop services listen on %s,\n' "$RELOOP_BIND_ADDRESS"
+	printf 'one port each. Route %s and %s to them by path with\n' "$RELOOP_DOMAIN" "$RELOOP_TRACKING_HOST"
+	printf 'your own proxy, which also owns the TLS certificates and their renewal.\n'
+	printf 'Routes: https://reloop.sh/docs/self-host/vps#reverse-proxy-routes\n'
+	if [ "$RELOOP_HTTPS" != "yes" ]; then
+		printf 'Reloop builds its links with http://, as configured.\n'
 	fi
 
 	printf '\n'

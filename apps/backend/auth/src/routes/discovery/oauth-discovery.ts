@@ -11,7 +11,7 @@ const DISCOVERY_DOCUMENTS = [
  * Auth serves. RFC 8414 clients insert the issuer path after the well-known
  * segment (`/.well-known/oauth-authorization-server/api/auth/v1`); older MCP
  * clients request it at the origin root. Answering both here keeps every proxy
- * (local Caddy, Coolify/Traefik, self-host) a plain path route with no rewrite.
+ * (local, Coolify/Traefik, self-host) a plain path route with no rewrite.
  */
 export function oauthDiscoveryPath(pathname: string): string | null {
 	for (const document of DISCOVERY_DOCUMENTS) {

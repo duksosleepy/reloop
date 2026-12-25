@@ -3,6 +3,9 @@ import {
 	AGENT_CACHE_CONTROL as agentCache,
 	AGENT_LINK_HEADER as agentLink,
 } from "./src/lib/agent-headers";
+import { localGatewayRewrites } from "./src/lib/local-gateway";
+
+const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
 	serverExternalPackages: ["next-mdx-remote", "next-mdx-remote/rsc"],
@@ -10,13 +13,14 @@ const nextConfig: NextConfig = {
 	outputFileTracingIncludes: {
 		"/**": ["./content/**/*"],
 	},
-	allowedDevOrigins: ["local.reloop.sh", "*.local.reloop.sh"],
 	cacheComponents: true,
+	// Local gateway (see src/lib/local-gateway.ts): the default 30s cuts off
+	// slow API calls and quiet event streams forwarded to the services.
+	...(isDev ? { experimental: { proxyTimeout: 300_000 } } : {}),
 	// No experimental.inlineCss: it embedded the full ~470KB stylesheet in every
 	// HTML response three times (<style> + twice in the RSC payload), pushing the
 	// landing page past Googlebot's 2MB HTML limit. External CSS is cached instead.
 	async headers() {
-		const isDev = process.env.NODE_ENV === "development";
 		return [
 			...(isDev
 				? []
@@ -77,7 +81,9 @@ const nextConfig: NextConfig = {
 	},
 	async rewrites() {
 		return {
-			beforeFiles: [],
+			// Development only: http://localhost:3000 forwards /dashboard, /docs,
+			// /console, /api/<service> and /mcp to the local services.
+			beforeFiles: localGatewayRewrites(),
 			afterFiles: [
 				// ARD v0.91 moved the catalog to ard.json; keep the legacy path for older readers
 				{

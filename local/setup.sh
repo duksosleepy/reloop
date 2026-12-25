@@ -35,6 +35,14 @@ populate_env() {
     done < "$env_dev"
     echo "Success: .env is up to date."
   fi
+
+  # The local stack used to live at https://local.reloop.sh behind a bundled
+  # proxy. It is http://localhost:3000 now, so move an older .env over.
+  if grep -q 'https://local\.reloop\.sh' "$env_file"; then
+    sed 's|https://local\.reloop\.sh|http://localhost:3000|g' "$env_file" > "$env_file.tmp" &&
+      mv "$env_file.tmp" "$env_file"
+    echo "Updated: https://local.reloop.sh -> http://localhost:3000"
+  fi
 }
 
 # Ensure we are in the root directory (assuming script is in local/)

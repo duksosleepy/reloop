@@ -8,12 +8,10 @@
 //! | `domains/` | Domain CRUD, nameservers | `routes/domain/{create,list,get,update,delete}-domain`, `get-domain-nameserver`, `lib/domain-quota.ts`, `utils/domain-feature-update.ts` |
 //! | `verify/` | DNS verification, forward DNS | `routes/domain/verify-dns` |
 //! | `domain_connect/` | Domain Connect discover / apply URL / callback | `routes/domain-connect`, `utils/domain-connect-*` |
-//! | `caddy/` | Caddy on-demand TLS ask | `routes/caddy` |
 //! | `smtp_providers/` | Bring-your-own SMTP relays, `/smtp-relay` | `routes/smtp-provider`, `routes/kumomta/smtp-relay`, `lib/{smtp-provider,relay-domain}.ts` |
 //! | `mta/` | KumoMTA / Dovecot internal endpoints | `routes/kumomta/*` except `smtp-relay` |
 //! | `sending_ips/` | Dedicated sending IPs, egress for `/dkim-key` | `routes/domain/list-sending-ips`, `@reloop/db` sending-ip / ip-warmup / mailbox-provider |
 
-pub mod caddy;
 pub mod domain_connect;
 pub mod domains;
 pub mod landing;

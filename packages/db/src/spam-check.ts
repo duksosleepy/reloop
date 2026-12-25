@@ -62,7 +62,7 @@ const MAX_SYMBOLS = 10;
 
 /**
  * Outbound scanning is on unless RSPAMD_OUTBOUND_DISABLED=true. Reuses the
- * inbound KUMOMTA_RSPAMD_URL that every install (Coolify, CapRover, compose)
+ * inbound KUMOMTA_RSPAMD_URL that every install
  * already sets for backends, so no new env is needed to turn it on.
  */
 export function outboundRspamdUrl(): string | null {

@@ -17,8 +17,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/webhook` |
 | **Port** | `8013` |
-| **Local URL** | `https://local.reloop.sh/api/webhook` |
-| **Swagger UI** | `https://local.reloop.sh/api/webhook/openapi` |
+| **Local URL** | `http://localhost:3000/api/webhook` |
+| **Swagger UI** | `http://localhost:3000/api/webhook/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS · BullMQ |
 
 
@@ -40,7 +40,7 @@ PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 WEBHOOK_ENCRYPTION_KEY=your-64-char-hex-key
 PORT=8013
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 NODE_ENV=development
 ```
@@ -53,7 +53,7 @@ NODE_ENV=development
 | `REDIS_URL` | **YES** | `redis://...` |
 | `WEBHOOK_ENCRYPTION_KEY` | Prod only | Dev key in `.env.dev` |
 | `PORT` | **YES** | `8013` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |
 
 

@@ -5,7 +5,7 @@ is in git history). See [`apps/backend/RUST.md`](../RUST.md).
 
 It covers sending domains, their DNS records and verification, Domain
 Connect, bring-your-own SMTP relays, dedicated sending IPs, and the internal
-endpoints that KumoMTA, Dovecot and Caddy call.
+endpoints that KumoMTA and Dovecot call.
 
 Serves `/api/domain` on `PORT` (8011). These match the TS service: paths,
 status codes, JSON fields and their order, error bodies (`message`, `why`,
@@ -41,7 +41,6 @@ bun apps/backend/domain/scripts/export-assets.ts   # refresh assets/code-samples
 | GET | `/v1/domain-connect/discover/{domain_id}` | `Auth`, limit `dc-discover` 10/60 s | `routes/domain_connect/discover.rs` |
 | GET | `/v1/domain-connect/apply-url/{domain_id}` | `Auth`, limit `dc-apply` 10/60 s | `routes/domain_connect/apply_url.rs` |
 | GET | `/v1/domain-connect/callback` | none (302 redirect) | `routes/domain_connect/callback.rs` |
-| GET | `/v1/caddy/ask` | none, no User-Agent needed (hidden) | `routes/caddy/ask.rs` |
 | POST | `/v1/verify` | `AuthKey` (hidden) | `routes/mta/verify.rs` |
 | POST | `/v1/smtp-auth` | `AuthKey`, no per-IP limits (hidden) | `routes/mta/smtp_auth.rs` |
 | POST | `/v1/imap-auth` | `AuthKey`, no per-IP limits (hidden) | `routes/mta/imap_auth.rs` |

@@ -6,12 +6,7 @@ import { type ReactElement, useEffect, useState } from "react";
 
 /** Best-effort environment label from the host (no env var needed). */
 function environmentFromHost(hostname: string): string {
-	if (
-		hostname === "localhost" ||
-		hostname === "127.0.0.1" ||
-		hostname.endsWith(".local.reloop.sh") ||
-		hostname === "local.reloop.sh"
-	) {
+	if (hostname === "localhost" || hostname === "127.0.0.1") {
 		return "Local";
 	}
 	if (hostname === "reloop.sh" || hostname === "www.reloop.sh") {

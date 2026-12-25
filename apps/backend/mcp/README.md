@@ -1406,7 +1406,7 @@ Writes without an idempotency key (`create_contact`, `create_property`, `create_
 
 ```bash
 bun install
-bun run dev        # HTTP via .env (local: cp .env.dev .env → https://local.reloop.sh/mcp)
+bun run dev        # HTTP via .env (local: cp .env.dev .env → http://localhost:3000/mcp)
 bun run dev:stdio
 bun run dev:http
 bun run lint

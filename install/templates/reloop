@@ -88,7 +88,7 @@ config)
 	printf 'Install directory: %s\n' "$INSTALL_DIR"
 	printf 'Configuration:     %s/.env\n' "$INSTALL_DIR"
 	printf 'Compose file:      %s/docker-compose.yml\n' "$INSTALL_DIR"
-	printf 'Reverse proxy:     %s/Caddyfile\n' "$INSTALL_DIR"
+	printf 'Reverse proxy:     not included; routes at https://reloop.sh/docs/self-host/vps#reverse-proxy-routes\n'
 	printf 'Backups:           %s/backups\n' "$INSTALL_DIR"
 	;;
 "" | -h | --help | help)

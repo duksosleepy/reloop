@@ -95,7 +95,7 @@ impl Config {
 				"postgresql://reloop:reloop123@localhost:5432/reloop",
 			),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			tracking_base_url: reloop_service::unsubscribe::tracking_base_url(),
 			kumomta_http_url: env_or("KUMOMTA_HTTP_URL", "http://localhost:8020"),
 			doveadm_url: env_or("DOVEADM_URL", "http://127.0.0.1:2480"),

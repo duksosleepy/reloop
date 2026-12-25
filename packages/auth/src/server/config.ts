@@ -3,7 +3,7 @@ export const authServerConfig = {
 		process.env.PG_URL || "postgresql://reloop:reloop123@localhost:5432/reloop",
 	REDIS_URL: process.env.REDIS_URL || "redis://:reloop123@localhost:6379",
 	/** Public site origin (invite links, etc.). Set `BASE_URL=https://reloop.sh` in prod. */
-	BASE_URL: (process.env.BASE_URL || "https://local.reloop.sh").replace(
+	BASE_URL: (process.env.BASE_URL || "http://localhost:3000").replace(
 		/\/$/,
 		"",
 	),
@@ -31,7 +31,7 @@ export const authServerConfig = {
 	 */
 	MCP_RESOURCE:
 		process.env.MCP_RESOURCE ||
-		`${(process.env.BASE_URL || "https://local.reloop.sh").replace(/\/$/, "")}/mcp`,
+		`${(process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "")}/mcp`,
 	/** Browser path users sign in at when an MCP authorize flow needs them. */
 	MCP_LOGIN_PAGE: process.env.MCP_LOGIN_PAGE || "/dashboard/login",
 	/** Browser path users approve/deny client scopes at. Must be built. */

@@ -33,7 +33,7 @@ export function getSiteUrl() {
 		"",
 	);
 
-	// Dev: NEXT_PUBLIC_URL is often https://local.reloop.sh; keep browsing local,
+	// Dev: NEXT_PUBLIC_URL is often http://localhost:3000; keep browsing local,
 	// but never publish that host in metadata/sitemaps.
 	if (isLocalDevHost(url)) {
 		return productionSiteUrl;

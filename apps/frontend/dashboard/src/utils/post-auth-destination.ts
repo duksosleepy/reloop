@@ -46,12 +46,11 @@ export function sanitizeRedirectUrl(redirectTo?: string | null): string | null {
 	try {
 		const parsed = new URL(trimmed);
 		const host = parsed.hostname;
-		if (
-			host === "local.reloop.sh" ||
-			host.endsWith(".local.reloop.sh") ||
-			host === "reloop.sh" ||
-			host.endsWith(".reloop.sh")
-		) {
+		// The local stack runs on localhost; never a redirect target in production.
+		const isLocalDev =
+			process.env.NODE_ENV !== "production" &&
+			(host === "localhost" || host === "127.0.0.1");
+		if (isLocalDev || host === "reloop.sh" || host.endsWith(".reloop.sh")) {
 			return trimmed;
 		}
 	} catch {

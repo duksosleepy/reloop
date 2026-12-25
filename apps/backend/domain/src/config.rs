@@ -41,7 +41,7 @@ pub struct Config {
 	pub pg_url: String,
 	/// `REDIS_URL`.
 	pub redis_url: String,
-	/// `BASE_URL` (`https://local.reloop.sh`).
+	/// `BASE_URL` (`http://localhost:3000`).
 	pub base_url: String,
 	/// `NODE_ENV` (`development`).
 	pub node_env: String,
@@ -120,7 +120,7 @@ impl Config {
 				"postgresql://reloop:reloop123@localhost:5432/reloop",
 			),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			tracking_domain: env_or("TRACKING_DOMAIN", &format!("link.{host_domain}")),
 			dkim_selector: env_or("DKIM_SELECTOR", "reloop"),
 			reloop_sender_domain: env_or("RELOOP_SENDER_DOMAIN", ""),

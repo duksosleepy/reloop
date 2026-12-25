@@ -7,7 +7,7 @@ import { ensureAbsoluteUrl } from "#/utils/absolute-url";
 
 /**
  * Local object-URL / data-URL preview is kept in React state only.
- * Storing `blob:https://local.reloop.sh/...` in the query string is wrong:
+ * Storing `blob:http://localhost:3000/...` in the query string is wrong:
  * it ties the preview to the app origin, dies on refresh, and after upload
  * was overridden by a remote URL that often could not load (mixed content).
  *

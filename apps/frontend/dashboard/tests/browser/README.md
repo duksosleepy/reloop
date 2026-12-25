@@ -2,11 +2,11 @@
 
 Real-backend Playwright suite for dashboard auth (email OTP login/signup, redirects, session, sign-out).
 
-These tests hit the **local stack** through Caddy. They do **not** start services and do **not** mock `/api/**`.
+These tests hit the **local stack** at `http://localhost:3000`, where the web dev server routes `/dashboard` and `/api/*` to the dashboard and the backends. They do **not** start services and do **not** mock `/api/**`.
 
 ## Prerequisites
 
-1. Local infra (Caddy, Postgres, Redis, NATS, …): `local/bootstrap.sh`
+1. Local infra (Postgres, Redis, NATS, …): `local/bootstrap.sh`
 2. Auth service with `DEFAULT_OTP=888888` (see `apps/backend/auth/.env.dev`):
 
    ```bash
@@ -19,10 +19,16 @@ These tests hit the **local stack** through Caddy. They do **not** start service
    bun run fe:dashboard:dev
    ```
 
-4. Confirm:
+4. Web dev server, which serves `http://localhost:3000` and routes `/dashboard` and `/api/*`:
 
-   - https://local.reloop.sh/dashboard/login
-   - Auth cookies only work on `local.reloop.sh` (not bare `localhost:3001`)
+   ```bash
+   bun run fe:web:dev
+   ```
+
+5. Confirm:
+
+   - http://localhost:3000/dashboard/login
+   - Sign-in needs port `3000` (bare `localhost:3001` has no `/api` routes)
 
 ## One-time browser install
 
@@ -55,7 +61,7 @@ bunx playwright test tests/browser/auth.e2e.ts --headed
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DASHBOARD_E2E_BASE_URL` | `https://local.reloop.sh/dashboard` | Full dashboard base (alias: `PLAYWRIGHT_BASE_URL`) |
+| `DASHBOARD_E2E_BASE_URL` | `http://localhost:3000/dashboard` | Full dashboard base (alias: `PLAYWRIGHT_BASE_URL`) |
 | `E2E_DEFAULT_OTP` | `888888` | Must match auth `DEFAULT_OTP` |
 
 ## Prerequisites for onboarding suite

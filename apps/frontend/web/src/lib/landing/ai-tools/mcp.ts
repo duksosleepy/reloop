@@ -6,7 +6,7 @@ import type { FaqEntry } from "@reloop/web/lib/schema";
  * (apps/frontend/dashboard/src/features/integrations/ai), so keep them in sync.
  */
 
-/** Hosted MCP endpoint. Caddy routes every /mcp* path to the MCP server. */
+/** Hosted MCP endpoint. The reverse proxy routes every /mcp* path to the MCP server. */
 export const MCP_SERVER_URL = "https://reloop.sh/mcp";
 
 /** Dashboard page where a signed-in user connects a client. */

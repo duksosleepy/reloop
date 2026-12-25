@@ -2,7 +2,7 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
 const API_KEY =
 	process.env.RELOOP_API_KEY || "rl_prod_1lqmLSpV3ryAN3x_g-d2V90Nrtk";
-const BASE_URL = process.env.RELOOP_BASE_URL || "https://local.reloop.sh";
+const BASE_URL = process.env.RELOOP_BASE_URL || "http://localhost:3000";
 
 interface DemoEmail {
 	from: string;
@@ -46,7 +46,7 @@ const demoEmails: DemoEmail[] = [
           "The query plan optimization on the secondary replication pool dropped latency by 20%, but P99 tail spikes remain during webhook retries."
         </p>
       </div>
-      <a href="https://local.reloop.sh" style="display: inline-block; background: #5e6ad2; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 13px; font-weight: 500;">Open in Linear</a>
+      <a href="http://localhost:3000" style="display: inline-block; background: #5e6ad2; color: #ffffff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 13px; font-weight: 500;">Open in Linear</a>
     </div>
     <div style="padding: 16px 28px; background: #111216; border-top: 1px solid #23262e; font-size: 12px; color: #626773;">
       Linear App, Inc. • Notification preferences available in settings
@@ -92,7 +92,7 @@ const demoEmails: DemoEmail[] = [
         <span style="font-size: 13px; color: #ffffff;">32 seconds</span>
       </div>
     </div>
-    <a href="https://local.reloop.sh" style="display: inline-block; background: #ffffff; color: #000000; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-weight: 600; font-size: 13px;">View Deployment</a>
+    <a href="http://localhost:3000" style="display: inline-block; background: #ffffff; color: #000000; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-weight: 600; font-size: 13px;">View Deployment</a>
   </div>
 </body>
 </html>`,
@@ -130,7 +130,7 @@ const demoEmails: DemoEmail[] = [
         <span style="font-size: 16px; font-weight: 700; color: #10a37f;">$1,840.50 USD</span>
       </div>
     </div>
-    <a href="https://local.reloop.sh" style="background: #10a37f; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">View Usage Details</a>
+    <a href="http://localhost:3000" style="background: #10a37f; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">View Usage Details</a>
   </div>
 </body>
 </html>`,
@@ -164,7 +164,7 @@ const demoEmails: DemoEmail[] = [
       <p style="margin: 0 0 6px 0;"><strong>Duration:</strong> 4 mins 12 secs</p>
       <p style="margin: 0;"><strong>Integrity:</strong> Verified (SHA-256 ok)</p>
     </div>
-    <a href="https://local.reloop.sh" style="background: #3ecf8e; color: #1c1c1c; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Manage Backups</a>
+    <a href="http://localhost:3000" style="background: #3ecf8e; color: #1c1c1c; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Manage Backups</a>
   </div>
 </body>
 </html>`,
@@ -198,7 +198,7 @@ const demoEmails: DemoEmail[] = [
         </p>
       </div>
     </div>
-    <a href="https://local.reloop.sh" style="background: #0c8ce9; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Reply in Figma</a>
+    <a href="http://localhost:3000" style="background: #0c8ce9; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Reply in Figma</a>
   </div>
 </body>
 </html>`,
@@ -229,7 +229,7 @@ const demoEmails: DemoEmail[] = [
       </div>
     </div>
     <div style="margin-top: 24px;">
-      <a href="https://local.reloop.sh" style="background: #008060; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 500; display: inline-block;">Fulfill in Admin</a>
+      <a href="http://localhost:3000" style="background: #008060; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 500; display: inline-block;">Fulfill in Admin</a>
     </div>
   </div>
 </body>
@@ -260,7 +260,7 @@ const demoEmails: DemoEmail[] = [
       <p style="font-size: 14px; line-height: 1.6; color: #8b949e; margin: 0 0 20px 0;">
         Workflow <code style="color: #58a6ff;">ci-matrix.yml</code> ran on <code style="color: #f0f6fc;">main</code>. All 42 test suites finished in 1m 48s with zero regressions.
       </p>
-      <a href="https://local.reloop.sh" style="background: #238636; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">View Workflow Run</a>
+      <a href="http://localhost:3000" style="background: #238636; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">View Workflow Run</a>
     </div>
   </div>
 </body>
@@ -288,7 +288,7 @@ const demoEmails: DemoEmail[] = [
       Tailscale IP: 100.84.192.12<br/>
       MagicDNS: macbook-pro-m3-pranav.tailnet.net
     </div>
-    <a href="https://local.reloop.sh" style="background: #232529; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Manage Device in Admin</a>
+    <a href="http://localhost:3000" style="background: #232529; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Manage Device in Admin</a>
   </div>
 </body>
 </html>`,
@@ -324,7 +324,7 @@ const demoEmails: DemoEmail[] = [
         <div style="font-size: 12px; color: #2ea043; font-weight: 600; margin-top: 2px;">↑ 4.1% WoW</div>
       </div>
     </div>
-    <a href="https://local.reloop.sh" style="background: #f54e00; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Dashboard</a>
+    <a href="http://localhost:3000" style="background: #f54e00; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Dashboard</a>
   </div>
 </body>
 </html>`,
@@ -348,7 +348,7 @@ const demoEmails: DemoEmail[] = [
     <p style="font-size: 14.5px; line-height: 1.6; color: #1d1c1d; margin: 0 0 20px 0;">
       Your workspace has been provisioned with Okta SCIM and SAML 2.0 single sign-on.
     </p>
-    <a href="https://local.reloop.sh" style="background: #4a154b; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; font-size: 13px; font-weight: 600; display: inline-block;">Launch Slack</a>
+    <a href="http://localhost:3000" style="background: #4a154b; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; font-size: 13px; font-weight: 600; display: inline-block;">Launch Slack</a>
   </div>
 </body>
 </html>`,
@@ -375,7 +375,7 @@ const demoEmails: DemoEmail[] = [
     <p style="font-size: 14px; color: #b1b4bd; line-height: 1.5; margin: 0 0 20px 0;">
       Latency on <code style="color: #6366f1;">api.production</code> decreased to <strong>38.2ms</strong>, recovering below the critical threshold of 250ms.
     </p>
-    <a href="https://local.reloop.sh" style="background: #6366f1; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Open Datadog Incident</a>
+    <a href="http://localhost:3000" style="background: #6366f1; color: #ffffff; text-decoration: none; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; display: inline-block;">Open Datadog Incident</a>
   </div>
 </body>
 </html>`,
@@ -399,7 +399,7 @@ const demoEmails: DemoEmail[] = [
     <p style="font-size: 14px; color: #9da3b4; line-height: 1.6; margin: 0 0 24px 0;">
       <strong>Reloop Email Dispatcher</strong> has been reviewed and accepted into the community registry. Over 300,000 developers can now install it via <code style="background: #252830; padding: 2px 6px; border-radius: 4px; color: #ff6363;">raycast://extensions/reloop</code>.
     </p>
-    <a href="https://local.reloop.sh" style="background: #ff6363; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">View on Store</a>
+    <a href="http://localhost:3000" style="background: #ff6363; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">View on Store</a>
   </div>
 </body>
 </html>`,
@@ -423,7 +423,7 @@ const demoEmails: DemoEmail[] = [
     <p style="font-size: 14px; color: #555555; line-height: 1.6; margin: 0 0 20px 0;">
       Your worker <strong>edge-email-router</strong> (v3.1.2) is now serving requests with 0ms cold starts across 330+ data centers worldwide.
     </p>
-    <a href="https://local.reloop.sh" style="background: #f6821f; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Cloudflare Dashboard</a>
+    <a href="http://localhost:3000" style="background: #f6821f; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Cloudflare Dashboard</a>
   </div>
 </body>
 </html>`,
@@ -450,7 +450,7 @@ const demoEmails: DemoEmail[] = [
       <p style="margin: 0 0 8px 0; font-size: 14px;"><strong>Listing:</strong> Minimalist Loft near Shibuya Station</p>
       <p style="margin: 0; font-size: 14px;"><strong>Host:</strong> Kenji Sato</p>
     </div>
-    <a href="https://local.reloop.sh" style="background: #ff385c; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; display: inline-block;">View Reservation</a>
+    <a href="http://localhost:3000" style="background: #ff385c; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; display: inline-block;">View Reservation</a>
   </div>
 </body>
 </html>`,
@@ -502,7 +502,7 @@ const demoEmails: DemoEmail[] = [
       <p style="margin: 0 0 8px 0;">📄 <strong>Q4 OKRs & Deliverables</strong> (approved by Leadership)</p>
       <p style="margin: 0;">📄 <strong>Brand Guidelines 2026</strong> (finalized)</p>
     </div>
-    <a href="https://local.reloop.sh" style="background: #2eaadc; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Workspace</a>
+    <a href="http://localhost:3000" style="background: #2eaadc; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">Open Workspace</a>
   </div>
 </body>
 </html>`,

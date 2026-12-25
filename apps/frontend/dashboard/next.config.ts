@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
 	basePath: "/dashboard",
 	output: "standalone",
 	outputFileTracingRoot: path.resolve(appDirectory, "../../.."),
-	allowedDevOrigins: ["local.reloop.sh", "*.local.reloop.sh"],
 	cacheComponents: true,
 	async headers() {
 		return [

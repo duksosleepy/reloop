@@ -4,7 +4,7 @@ icon: globe
 description: Local ports for frontends, backend APIs, Docker infrastructure, and mail services.
 ---
 
-Use `https://local.reloop.sh` for day-to-day work. Caddy routes traffic and keeps auth cookies scoped correctly.
+Use `http://localhost:3000` for day-to-day work: one origin for the site, the dashboard and every API. The web dev server on that port is the [local gateway](#local-gateway); each service also answers directly on its own port.
 
 ## Free these ports first
 
@@ -12,8 +12,8 @@ Stop anything already bound before `bun docker:up`.
 
 | Required for | Ports | Service |
 | :--- | :--- | :--- |
-| `bun docker:up` | `80`, `443` | Caddy |
-| | `5432` | PostgreSQL |
+| `bun dev` | `3000`–`3005`, `8000`–`8029` | Frontends and APIs, listed below |
+| `bun docker:up` | `5432` | PostgreSQL |
 | | `6379` | Redis |
 | | `9010` | MinIO (API) |
 | | `25`, `465`, `587` | SMTP / inbound |
@@ -23,30 +23,47 @@ Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already boun
 </Tip>
 
 
-## Unified Gateway
+## Local gateway
+
+There is no reverse proxy, hosts entry or TLS certificate locally. In
+development the web app (`apps/frontend/web`, port `3000`) forwards these
+path prefixes to the services, paths unchanged and WebSockets included, so
+the browser only ever talks to `http://localhost:3000`. The table lives in
+`apps/frontend/web/src/lib/local-gateway.ts`; add a row there when you add a
+service. Anything not listed is the web app itself.
 
 | Route | Service | Port |
 | :--- | :--- | :--- |
-| `https://local.reloop.sh/` | [Web](/docs/setup/frontend/web) | `3000` |
-| `https://local.reloop.sh/dashboard` | [Dashboard](/docs/setup/frontend/dashboard) | `3001` |
-| `https://local.reloop.sh/console` | Console | `3002` |
-| `https://local.reloop.sh/docs` | [Docs](/docs/setup/frontend/docs) | `3003` |
-| `https://local.reloop.sh/preferences` | [Links](/docs/setup/frontend/links) | `3005` |
-| `https://local.reloop.sh/api/auth` | [Auth](/docs/setup/backend/auth) | `8000` |
-| `https://local.reloop.sh/api/domain` | [Domain](/docs/setup/backend/domain) | `8011` |
-| `https://local.reloop.sh/api/api-key` | [API Key](/docs/setup/backend/api-key) | `8012` |
-| `https://local.reloop.sh/api/webhook` | [Webhook](/docs/setup/backend/webhook) | `8013` |
-| `https://local.reloop.sh/api/contacts` | [Contacts](/docs/setup/backend/contacts) | `8014` |
-| `https://local.reloop.sh/api/mail` | [Mail](/docs/setup/backend/mail) | `8015` |
-| `https://local.reloop.sh/api/logs` | [Logs](/docs/setup/backend/logs) | `8016` |
-| `https://local.reloop.sh/api/workflow` | [Workflow](/docs/setup/backend/workflow) | `8017` |
-| `https://local.reloop.sh/api/upload` | [Upload](/docs/setup/backend/upload) | `8018` |
-| `https://local.reloop.sh/api/template` | [Template](/docs/setup/backend/template) | `8019` |
-| `https://local.reloop.sh/api/campaigns` | [Campaigns](/docs/setup/backend/campaigns) | `8027` |
-| `https://local.reloop.sh/api/inbox` | [Inbox](/docs/setup/backend/inbox) | `8028` |
-| `https://local.reloop.sh/api/email` | [Email](/docs/setup/backend/email) | `8022` |
-| `https://local.reloop.sh/api/credits` | [Credits](/docs/setup/backend/credits) | `8023` |
-| `https://local.reloop.sh/api/admin` | Admin | `8024` |
+| `http://localhost:3000/` | [Web](/docs/setup/frontend/web) | `3000` |
+| `http://localhost:3000/dashboard` | [Dashboard](/docs/setup/frontend/dashboard) | `3001` |
+| `http://localhost:3000/console` | Console | `3002` |
+| `http://localhost:3000/docs` | [Docs](/docs/setup/frontend/docs) | `3003` |
+| `http://localhost:3000/preferences`, `/redirect` | [Links](/docs/setup/frontend/links) | `3005` |
+| `http://localhost:3000/api/auth` | [Auth](/docs/setup/backend/auth) | `8000` |
+| `http://localhost:3000/api/domain` | [Domain](/docs/setup/backend/domain) | `8011` |
+| `http://localhost:3000/api/api-key` | [API Key](/docs/setup/backend/api-key) | `8012` |
+| `http://localhost:3000/api/webhook` | [Webhook](/docs/setup/backend/webhook) | `8013` |
+| `http://localhost:3000/api/contacts` | [Contacts](/docs/setup/backend/contacts) | `8014` |
+| `http://localhost:3000/api/mail` | [Mail](/docs/setup/backend/mail) | `8015` |
+| `http://localhost:3000/api/logs` | [Logs](/docs/setup/backend/logs) | `8016` |
+| `http://localhost:3000/api/workflow` | [Workflow](/docs/setup/backend/workflow) | `8017` |
+| `http://localhost:3000/api/upload` | [Upload](/docs/setup/backend/upload) | `8018` |
+| `http://localhost:3000/api/template` | [Template](/docs/setup/backend/template) | `8019` |
+| `http://localhost:3000/api/campaigns` | [Campaigns](/docs/setup/backend/campaigns) | `8027` |
+| `http://localhost:3000/api/inbox` | [Inbox](/docs/setup/backend/inbox) | `8028` |
+| `http://localhost:3000/api/email` | [Email](/docs/setup/backend/email) | `8022` |
+| `http://localhost:3000/api/credits` | [Credits](/docs/setup/backend/credits) | `8023` |
+| `http://localhost:3000/api/admin` | Admin | `8024` |
+| `http://localhost:3000/api/tools`, `/api/tool` | Tools | `8026` |
+| `http://localhost:3000/mcp`, `/.well-known/oauth-protected-resource` | MCP | `8029` |
+| `http://localhost:3000/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | [Auth](/docs/setup/backend/auth) | `8000` |
+
+The gateway only exists under `next dev`. A production deploy routes the same
+prefixes with a real proxy: see the [VPS guide](/docs/self-host/vps#reverse-proxy-routes).
+
+Backends validate sessions against auth on `http://localhost:8000` directly
+(`AUTH_INTERNAL_BASE_URL` in each `.env.dev`), so an API called on its own
+port works without the gateway.
 
 
 ## Frontend
@@ -62,7 +79,7 @@ Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already boun
 
 ## Backend APIs
 
-| Service | Caddy route | Port |
+| Service | Route | Port |
 | :--- | :--- | :--- |
 | [Auth](/docs/setup/backend/auth) | `/api/auth` | `8000` |
 | [Domain](/docs/setup/backend/domain) | `/api/domain` | `8011` |
@@ -85,7 +102,6 @@ Free mail ports (`25`, `465`, `587`) if host mail or another MTA is already boun
 
 | Service | Port | Notes |
 | :--- | :--- | :--- |
-| Caddy | `80`, `443` | Reverse proxy / TLS |
 | Mailpit | `8025` | `http://localhost:8025` (captured outbound mail) |
 | [SMTP](/docs/setup/backend/smtp) (outbound) | `465`, `587`, `2025`, `2465`, `2587`, `8020` | KumoMTA |
 | [Inbound](/docs/setup/backend/inbound) (MX) | `25`, `8030` | KumoMTA |

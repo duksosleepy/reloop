@@ -20,8 +20,8 @@ describe("sanitizeRedirectUrl", () => {
 	});
 
 	it("allows trusted domain absolute URLs", () => {
-		expect(sanitizeRedirectUrl("https://local.reloop.sh/contact")).toBe(
-			"https://local.reloop.sh/contact",
+		expect(sanitizeRedirectUrl("http://localhost:3000/contact")).toBe(
+			"http://localhost:3000/contact",
 		);
 		expect(sanitizeRedirectUrl("https://reloop.sh/contact")).toBe(
 			"https://reloop.sh/contact",

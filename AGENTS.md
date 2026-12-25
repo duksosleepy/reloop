@@ -15,8 +15,8 @@ Instructions for AI coding agents working in the Reloop monorepo. Reloop is open
 ## Setup
 
 ```bash
-bun setup     # bootstrap local stack (needs Bun 1.3+, Docker, mkcert)
-bun dev       # run everything
+bun setup     # bootstrap local stack (needs Bun 1.3+, Docker)
+bun dev       # run everything at http://localhost:3000
 ```
 
 Full guide: https://reloop.sh/docs/setup

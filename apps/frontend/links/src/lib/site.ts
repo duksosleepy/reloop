@@ -19,12 +19,7 @@ export const socialProfiles = {
 function isLocalDevOrigin(url: string): boolean {
 	try {
 		const { hostname } = new URL(url);
-		return (
-			hostname === "localhost" ||
-			hostname === "127.0.0.1" ||
-			hostname === "local.reloop.sh" ||
-			hostname.endsWith(".local.reloop.sh")
-		);
+		return hostname === "localhost" || hostname === "127.0.0.1";
 	} catch {
 		return false;
 	}
@@ -42,14 +37,14 @@ export function getSiteUrl() {
 	const isProd = process.env.NODE_ENV === "production";
 
 	if (fromEnv) {
-		// Ignore local.reloop.sh / localhost if somehow present in a prod build.
+		// Ignore localhost if somehow present in a prod build.
 		if (isProd && isLocalDevOrigin(fromEnv)) {
 			return siteUrl;
 		}
 		return fromEnv;
 	}
 
-	return isProd ? siteUrl : "https://local.reloop.sh";
+	return isProd ? siteUrl : "http://localhost:3000";
 }
 
 export function redirectToPath(path: string): Response {

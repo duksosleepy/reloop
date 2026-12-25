@@ -7,7 +7,7 @@ import { WelcomeEmail } from "./apps/backend/email/emails/welcome";
 
 async function run() {
 	const recipient = process.argv[2] || "gogo@local.reloop.sh";
-	const baseUrl = "https://local.reloop.sh";
+	const baseUrl = "http://localhost:3000";
 
 	const transporter = nodemailer.createTransport({
 		host: "localhost",

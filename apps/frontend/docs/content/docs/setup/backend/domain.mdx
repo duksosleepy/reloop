@@ -17,8 +17,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/domain` |
 | **Port** | `8011` |
-| **Local URL** | `https://local.reloop.sh/api/domain` |
-| **Swagger UI** | `https://local.reloop.sh/api/domain/openapi` |
+| **Local URL** | `http://localhost:3000/api/domain` |
+| **Swagger UI** | `http://localhost:3000/api/domain/openapi` |
 | **Stack** | ElysiaJS · PostgreSQL · Redis · NATS |
 
 
@@ -39,7 +39,7 @@ Or `bun backend:dev` / `bun dev`.
 PG_URL=postgresql://reloop:reloop123@localhost:5432/reloop
 REDIS_URL=redis://:reloop123@localhost:6379
 PORT=8011
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 HOST_DOMAIN=reloop.sh
 DKIM_SELECTOR=reloop
 NATS_URL=nats://localhost:4222
@@ -51,7 +51,7 @@ NODE_ENV=development
 | `PG_URL` | **YES** | `postgresql://...` |
 | `REDIS_URL` | **YES** | `redis://...` |
 | `PORT` | **YES** | `8011` |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` |
+| `BASE_URL` | **YES** | `http://localhost:3000` |
 | `HOST_DOMAIN` | **YES** | `reloop.sh` |
 | `DKIM_SELECTOR` | **YES** | `reloop` |
 | `NATS_URL` | **YES** | `nats://localhost:4222` |

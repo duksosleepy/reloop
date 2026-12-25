@@ -35,7 +35,7 @@ impl Config {
 			port: env_parse("PORT", 8026),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
 			nats_url: env_or("NATS_URL", "nats://localhost:4222"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			tester_email: env_or("TESTER_EMAIL", ""),
 			tester_domain: env_or("TESTER_DOMAIN", ""),
 			node_env: env_or("NODE_ENV", "development"),

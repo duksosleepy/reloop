@@ -21,8 +21,8 @@ Run [`bun setup`](/docs/setup) once from the monorepo root. Env files come from 
 | :--- | :--- |
 | **Directory** | `apps/backend/email` |
 | **Port** | `8022` |
-| **Local URL** | `https://local.reloop.sh/api/email` |
-| **Swagger UI** | `https://local.reloop.sh/api/email/openapi` |
+| **Local URL** | `http://localhost:3000/api/email` |
+| **Swagger UI** | `http://localhost:3000/api/email/openapi` |
 | **Stack** | ElysiaJS · Redis · NATS |
 
 
@@ -42,7 +42,7 @@ Or `bun backend:dev` / `bun dev`. In development, when neither `RELOOP_API_KEY` 
 ```bash
 EMAIL_PORT=8022
 PORT=8022
-BASE_URL="https://local.reloop.sh"
+BASE_URL="http://localhost:3000"
 NATS_URL=nats://localhost:4222
 RELOOP_API_KEY=
 RELOOP_SENDER_DOMAIN=
@@ -57,7 +57,7 @@ NODE_ENV=development
 | Variable | Required | Default | Notes |
 | :--- | :--- | :--- | :--- |
 | `EMAIL_PORT` / `PORT` | **YES** | `8022` | Listening port |
-| `BASE_URL` | **YES** | `https://local.reloop.sh` | Platform base URL |
+| `BASE_URL` | **YES** | `http://localhost:3000` | Platform base URL |
 | `NATS_URL` | **YES** | `nats://localhost:4222` | Event subscriptions |
 | `RELOOP_API_KEY` | One of | - | API key for the org that owns the sender domain(s); used by `reloop-email` |
 | `RELOOP_SENDER_DOMAIN` | With API key | - | System product mail From domain (auth, billing, invites) |

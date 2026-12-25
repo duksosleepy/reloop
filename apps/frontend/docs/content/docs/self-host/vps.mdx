@@ -6,6 +6,8 @@ icon: server
 
 The Reloop self-host installer takes a fresh VPS and turns it into a running Reloop deployment: it installs Docker, generates production secrets, writes the Compose stack, applies the database schema, starts every service, verifies it is healthy, and prints the DNS records you need to add.
 
+Reloop does not ship a reverse proxy. The installer publishes each HTTP service on `127.0.0.1`, and your own proxy (Nginx, Traefik, HAProxy, a cloud load balancer) terminates TLS and routes requests to them by path. See [Reverse proxy routes](#reverse-proxy-routes).
+
 ```bash
 curl -fsSL https://reloop.sh/install.sh | sudo bash
 ```
@@ -33,7 +35,8 @@ sudo bash install.sh
 | **CPU** | 2 vCPUs minimum, 4+ recommended |
 | **RAM** | 4 GB minimum, 8 GB recommended |
 | **Disk** | 35 GB minimum, 50 GB recommended |
-| **Ports** | `25`, `465`, `587` free, plus `80` and `443` unless you run [behind your own reverse proxy](#behind-an-existing-reverse-proxy) |
+| **Ports** | `25`, `465`, `587` free, plus the loopback ports in [Reverse proxy routes](#reverse-proxy-routes). Reloop does not take `80` or `443`; your proxy does |
+| **Reverse proxy** | Your own, on this host or in front of it. See [Reverse proxy routes](#reverse-proxy-routes) |
 | **Access** | root or sudo |
 
 > [!NOTE]
@@ -48,12 +51,9 @@ Many providers block outbound port `25` by default. Reloop still sends through t
 | Prompt | Purpose | Default |
 | :--- | :--- | :--- |
 | Primary Reloop domain | The hostname the dashboard and API are served on | - |
-| TLS contact email | Let's Encrypt expiry and account notices | - |
 | Database name | PostgreSQL database | `reloop` |
 | Database user | PostgreSQL role | `reloop` |
-| Run behind an existing reverse proxy | Serve plain HTTP on a local port for your own Caddy, Nginx or Traefik instead of taking `80` and `443`. See [Behind an existing reverse proxy](#behind-an-existing-reverse-proxy) | `no` |
-| Local port for your reverse proxy | Only asked behind a proxy. Reloop listens on `127.0.0.1` at this port | `8080` |
-| Configure automatic HTTPS | Let Caddy obtain and renew certificates. Behind your own proxy it asks whether that proxy serves Reloop over HTTPS instead | `yes` |
+| Does your reverse proxy serve Reloop over HTTPS | Sets the `https://` or `http://` scheme of the URLs Reloop puts in links and emails | `yes` |
 | Configure object storage | S3-compatible storage for file uploads | `no` |
 
 Everything else is generated: database and Redis passwords, the Better Auth secret, the internal service secret, the tracking and preferences secrets, and the webhook encryption key. They are written to `/opt/reloop/.env` with mode `0600`.
@@ -69,13 +69,12 @@ Enter the domain as a bare hostname: `reloop.example.com`, not `https://reloop.e
 ├── .env                 production configuration and secrets (0600, root)
 ├── admin-setup.key      one-time first-run setup key (0600, emptied after setup)
 ├── docker-compose.yml   the production stack
-├── Caddyfile            reverse proxy and TLS
 └── backups/             automatic database dumps taken before schema changes
 ```
 
-The stack runs 20 containers: 14 Reloop backend services, 2 frontends (dashboard, links), PostgreSQL, Redis, NATS and Caddy. Only Caddy (`80` and `443`, or `127.0.0.1:<port>` behind your own proxy) and the two mail transports (`25` inbound, `465`/`587` submission) publish host ports. The database and event bus stay on the internal Docker network.
+The stack runs 19 containers: 14 Reloop backend services, 2 frontends (dashboard, links), PostgreSQL, Redis and NATS. The HTTP services publish one port each on `127.0.0.1` for your reverse proxy, and the two mail transports (`25` inbound, `465`/`587` submission) publish theirs on every interface. The database and event bus stay on the internal Docker network.
 
-A self-hosted install deliberately leaves out the parts of Reloop that only make sense for the hosted service: the public documentation site (`/docs` redirects to reloop.sh), the credits and quota service, the public email-validation tools, the operator console, and bundled object storage. Sending is not metered.
+A self-hosted install deliberately leaves out the parts of Reloop that only make sense for the hosted service: the public documentation site, the credits and quota service, the public email-validation tools, the operator console, and bundled object storage. Sending is not metered.
 
 The installer writes `SELF_HOSTED=true` to `.env`, which turns off every plan limit: sending quotas, the inbox, domain and organization caps, and dedicated IP entitlements. Installations from before this setting existed need it added by hand: put `SELF_HOSTED=true` in `/opt/reloop/.env` and run `reloop restart`.
 
@@ -114,85 +113,80 @@ inbound.reloop.example.com    A    203.0.113.10
 reloop.example.com            TXT  "v=spf1 ip4:203.0.113.10 -all"
 ```
 
-- The apex record serves the dashboard, the API and the Let's Encrypt HTTP challenge.
+- The apex record serves the dashboard and the API.
 - `link.` serves click and open tracking plus the unsubscribe pages, and is the CNAME target for customer tracking domains.
 - `inbound.` is the MX target for mail your verified domains receive.
 - The SPF record authorises the server to send for the host domain, which is what the `include:` in each sending domain's SPF resolves to.
 
 These are separate from the SPF, DKIM, DMARC and MX records for the domains you send from. Those are generated per domain by Reloop. Add a domain under **Domains** in the dashboard and it shows the exact records. See [Connect a domain](/docs/guides/connect-domain). **Auto populate** only works on Reloop Cloud, because the Domain Connect template is tied to it, so add these records by hand with [manual setup](/docs/guides/connect-domain/manual-setup).
 
-You can run the installer before adding DNS. Caddy keeps retrying certificate issuance in the background and HTTPS starts working on its own once the records resolve. Follow it with `reloop logs proxy`.
+You can run the installer before adding DNS. Reloop is reachable once the records resolve and your reverse proxy holds certificates for both hostnames.
 
 ---
 
-## Behind an existing reverse proxy
+## Reverse proxy routes
 
-Use this when the server already runs Caddy, Nginx or Traefik on `80` and
-`443`, for example alongside other sites. Answer yes to **Run behind an
-existing reverse proxy**, or set `RELOOP_EXTERNAL_PROXY=true` for an
-unattended install. The installer then:
+Reloop is one origin made of many services. Your proxy owns ports `80` and
+`443`, the TLS certificates and their renewal, and forwards each request to
+the service that owns its path. Paths are forwarded unchanged: do not strip
+the prefix.
 
-- publishes the bundled Caddy on `127.0.0.1:<port>` only, over plain HTTP, and no longer needs `80` or `443`
-- keeps routing every Reloop path itself, so your proxy forwards whole hostnames
-- trusts `X-Forwarded-For` and `X-Forwarded-Proto` from private addresses, so Reloop sees the visitor's IP and the `https` scheme
+**`reloop.example.com`** (dashboard and API):
 
-Answer yes to **Does your proxy serve Reloop over HTTPS** if it does. That sets
-the `https://` URLs Reloop puts in links and emails.
-
-To move the port later, change `RELOOP_PROXY_PORT` in `/opt/reloop/.env` and
-run `reloop restart proxy`.
-
-### What your proxy needs to do
-
-| Hostname | Forward to | TLS certificate |
+| Path prefix | Service | Forward to |
 | :--- | :--- | :--- |
-| `reloop.example.com` | `http://127.0.0.1:8080` | Issued and renewed by your proxy |
-| `link.reloop.example.com` | `http://127.0.0.1:8080` | Issued and renewed by your proxy |
-| Customer tracking domains | `http://127.0.0.1:8080` | Issued on demand, see below |
+| `/dashboard` | dashboard | `127.0.0.1:3001` |
+| `/preferences`, `/redirect` | links | `127.0.0.1:3005` |
+| `/api/auth` | auth | `127.0.0.1:8001` |
+| `/api/domain` | domain | `127.0.0.1:8011` |
+| `/api/api-key` | api-key | `127.0.0.1:8012` |
+| `/api/webhook` | webhook | `127.0.0.1:8013` |
+| `/api/contacts` | contacts | `127.0.0.1:8014` |
+| `/api/mail` | mail | `127.0.0.1:8015` |
+| `/api/logs` | logs | `127.0.0.1:8016` |
+| `/api/workflow` | workflow | `127.0.0.1:8017` |
+| `/api/upload` | upload (only with [file uploads](#file-uploads)) | `127.0.0.1:8018` |
+| `/api/template` | template | `127.0.0.1:8019` |
+| `/api/email` | email | `127.0.0.1:8022` |
+| `/api/campaigns` | campaigns | `127.0.0.1:8027` |
+| `/api/inbox` | inbox | `127.0.0.1:8028` |
+| `/mcp`, `/.well-known/oauth-protected-resource` | mcp | `127.0.0.1:8029` |
+| `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | auth | `127.0.0.1:8001` |
+| anything else | - | Redirect to `/dashboard` |
 
-- **Keep the original `Host` header.** Reloop decides between the dashboard and the tracking site by hostname.
+**`link.reloop.example.com`** and every customer tracking domain:
+
+| Path prefix | Service | Forward to |
+| :--- | :--- | :--- |
+| `/api/mail` | mail | `127.0.0.1:8015` |
+| anything else | links | `127.0.0.1:3005` |
+
+The dashboard and auth containers listen on `3000` and `8000`, but they are
+published on the host as `3001` and `8001`, because other software often
+already holds those two defaults. Every other service uses the same port on
+both sides.
+
+`inbound.reloop.example.com` needs no route. It is only an MX target, and
+Reloop serves port `25` directly.
+
+Your proxy must also:
+
+- **Keep the original `Host` header.**
 - **Pass WebSocket upgrades.** Live email logs, the inbox and template collaboration use them.
-- **Set `X-Forwarded-For` and `X-Forwarded-Proto`.**
+- **Set `X-Forwarded-Proto`, and set `X-Forwarded-For` to the address it saw.** Overwrite the header rather than append to it: Reloop reads the right-most entry as the client, and sign-in rate limits only count per visitor when the header holds a single address. With more than one proxy in front of Reloop, set `TRUSTED_PROXY_HOPS` to their number.
+- **Allow request bodies of 25 MB.** Uploads and email attachments go up to 10 MB, and attachments grow by about a third when base64-encoded in an API request.
 
-`inbound.reloop.example.com` needs no proxy route. It is only an MX target,
-and Reloop serves port `25` directly.
+**Proxy on another machine.** The services listen on `127.0.0.1` only. To
+reach them from a load balancer or proxy on another host, set
+`RELOOP_BIND_ADDRESS` in `/opt/reloop/.env` to a private address of this
+server and run `reloop restart`. The services have no TLS of their own, so
+keep those ports closed to the internet with a firewall.
 
 **Custom tracking domains.** A customer can point their own hostname, such as
-`track.customer.com`, at `link.reloop.example.com` with a CNAME, and it needs a
-certificate as soon as it is added. Reloop answers Caddy's on-demand TLS check
-at `https://reloop.example.com/api/domain/v1/caddy/ask?domain=<hostname>`,
-returning `200` for an active tracking domain and `404` otherwise, so Caddy
-issues these automatically. Nginx and Traefik have no equivalent: add a route
-and certificate for each tracking domain yourself, or don't offer custom
+`track.customer.com`, at `link.reloop.example.com` with a CNAME. Reloop does
+not issue certificates: add each tracking domain to your proxy with the
+tracking routes above and a certificate of its own, or don't offer custom
 tracking domains.
-
-### Caddy
-
-```caddyfile
-{
-	on_demand_tls {
-		ask https://reloop.example.com/api/domain/v1/caddy/ask
-	}
-}
-
-reloop.example.com, link.reloop.example.com {
-	reverse_proxy 127.0.0.1:8080
-}
-
-https:// {
-	tls {
-		on_demand
-	}
-	reverse_proxy 127.0.0.1:8080
-}
-```
-
-Merge `on_demand_tls` into your existing global options block. The `https://`
-block catches every hostname your other sites don't claim, which is what lets
-tracking domains work; if you already have a catch-all site, route tracking
-domains from there instead. Caddy keeps the `Host` header, sets the forwarded
-headers and passes WebSockets without extra configuration, and renews its
-certificates itself.
 
 ### Nginx
 
@@ -200,6 +194,35 @@ certificates itself.
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
+}
+
+# Path prefix to Reloop service. An empty value redirects to the dashboard.
+map $uri $reloop_app {
+    default                                    "";
+    ~^/dashboard                               127.0.0.1:3001;
+    ~^/(preferences|redirect)                  127.0.0.1:3005;
+    ~^/api/auth                                127.0.0.1:8001;
+    ~^/\.well-known/oauth-authorization-server 127.0.0.1:8001;
+    ~^/\.well-known/openid-configuration       127.0.0.1:8001;
+    ~^/api/domain                              127.0.0.1:8011;
+    ~^/api/api-key                             127.0.0.1:8012;
+    ~^/api/webhook                             127.0.0.1:8013;
+    ~^/api/contacts                            127.0.0.1:8014;
+    ~^/api/mail                                127.0.0.1:8015;
+    ~^/api/logs                                127.0.0.1:8016;
+    ~^/api/workflow                            127.0.0.1:8017;
+    ~^/api/upload                              127.0.0.1:8018;
+    ~^/api/template                            127.0.0.1:8019;
+    ~^/api/email                               127.0.0.1:8022;
+    ~^/api/campaigns                           127.0.0.1:8027;
+    ~^/api/inbox                               127.0.0.1:8028;
+    ~^/mcp                                     127.0.0.1:8029;
+    ~^/\.well-known/oauth-protected-resource   127.0.0.1:8029;
+}
+
+map $uri $reloop_tracking {
+    default     127.0.0.1:3005;
+    ~^/api/mail 127.0.0.1:8015;
 }
 
 server {
@@ -210,7 +233,7 @@ server {
 
 server {
     listen 443 ssl;
-    server_name reloop.example.com link.reloop.example.com;
+    server_name reloop.example.com;
 
     ssl_certificate     /etc/letsencrypt/live/reloop.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/reloop.example.com/privkey.pem;
@@ -218,28 +241,48 @@ server {
     client_max_body_size 25m;
 
     location / {
-        proxy_pass http://127.0.0.1:8080;
+        if ($reloop_app = "") {
+            return 302 /dashboard;
+        }
+        proxy_pass http://$reloop_app;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name link.reloop.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/reloop.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/reloop.example.com/privkey.pem;
+
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://$reloop_tracking;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
 
 The certificate must cover both hostnames, for example
 `certbot certonly --nginx -d reloop.example.com -d link.reloop.example.com`.
-Certbot's timer renews it. `client_max_body_size` raises Nginx's 1 MB default:
-uploads and email attachments go up to 10 MB, and attachments grow by about a
-third when base64-encoded in an API request.
+Certbot's timer renews it. For a customer tracking domain, add its name to the
+second server's `server_name` and give it a certificate that covers it.
 
 ### Traefik
 
 Traefik usually runs in a container, where `127.0.0.1` is the Traefik container
-itself. Put Traefik on Reloop's Docker network and forward to the Reloop proxy
-container by name. In Traefik's compose file:
+itself. Put Traefik on Reloop's Docker network and forward to the Reloop
+containers by name. In Traefik's compose file:
 
 ```yaml
 services:
@@ -252,45 +295,97 @@ networks:
     external: true
 ```
 
-Then add a router and service, here with the file provider:
+Then add one router and service per row of the tables above, here with the
+file provider. Traefik prefers the longest rule, so the catch-all routers need
+no explicit priority:
 
 ```yaml
 http:
   routers:
-    reloop:
-      rule: Host(`reloop.example.com`) || Host(`link.reloop.example.com`)
-      entryPoints:
-        - websecure
-      service: reloop
+    reloop-dashboard:
+      rule: Host(`reloop.example.com`) && PathPrefix(`/dashboard`)
+      entryPoints: [websecure]
+      service: reloop-dashboard
       tls:
         certResolver: letsencrypt
+    reloop-auth:
+      rule: >-
+        Host(`reloop.example.com`) && (PathPrefix(`/api/auth`)
+        || PathPrefix(`/.well-known/oauth-authorization-server`)
+        || PathPrefix(`/.well-known/openid-configuration`))
+      entryPoints: [websecure]
+      service: reloop-auth
+      tls:
+        certResolver: letsencrypt
+    # ...one router per remaining API row...
+    reloop-root:
+      rule: Host(`reloop.example.com`)
+      entryPoints: [websecure]
+      middlewares: [reloop-to-dashboard]
+      service: reloop-dashboard
+      tls:
+        certResolver: letsencrypt
+    reloop-tracking-mail:
+      rule: Host(`link.reloop.example.com`) && PathPrefix(`/api/mail`)
+      entryPoints: [websecure]
+      service: reloop-mail
+      tls:
+        certResolver: letsencrypt
+    reloop-tracking:
+      rule: Host(`link.reloop.example.com`)
+      entryPoints: [websecure]
+      service: reloop-links
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    reloop-to-dashboard:
+      redirectRegex:
+        regex: ^https://reloop\.example\.com/.*
+        replacement: https://reloop.example.com/dashboard
   services:
-    reloop:
+    reloop-dashboard:
       loadBalancer:
         servers:
-          - url: http://reloop-proxy:80
+          - url: http://reloop-dashboard:3000
+    reloop-auth:
+      loadBalancer:
+        servers:
+          - url: http://reloop-auth:8000
+    reloop-mail:
+      loadBalancer:
+        servers:
+          - url: http://reloop-mail:8015
+    reloop-links:
+      loadBalancer:
+        servers:
+          - url: http://reloop-links:3005
 ```
 
 Replace `websecure` and `letsencrypt` with your own entry point and certificate
-resolver. Traefik passes the `Host` header and WebSockets by default and renews
-certificates through the resolver.
+resolver. Each container is named `reloop-<service>` and listens on the port in
+the tables, except `reloop-dashboard` (`3000`) and `reloop-auth` (`8000`), whose
+container ports differ from their host ports. Traefik passes the `Host` header and WebSockets by default and
+renews certificates through the resolver. It appends to `X-Forwarded-For`
+rather than overwriting it, which Reloop handles, with the sign-in rate-limit
+caveat above.
 
-The same applies to Caddy or Nginx running in a container: join the `reloop`
-network and forward to `http://reloop-proxy:80` instead of `127.0.0.1`.
+The same applies to any proxy running in a container: join the `reloop`
+network and forward to `http://reloop-<service>:<port>` instead of
+`127.0.0.1`.
 
 ---
 
 ## TLS certificates and mail ports
 
-| Hostname or port | With the bundled Caddy | Behind your own proxy |
-| :--- | :--- | :--- |
-| `reloop.example.com` | Let's Encrypt, issued and renewed by Caddy | Your proxy |
-| `link.reloop.example.com` | Let's Encrypt, issued and renewed by Caddy | Your proxy |
-| Customer tracking domains | Issued on demand and renewed by Caddy | Caddy on demand, or by hand |
-| Port `25`, `587`, `465` | Self-signed certificate, see below | Same |
+| Hostname or port | Certificate |
+| :--- | :--- |
+| `reloop.example.com` | Your reverse proxy |
+| `link.reloop.example.com` | Your reverse proxy |
+| Customer tracking domains | Your reverse proxy, one per domain |
+| Port `25`, `587`, `465` | Self-signed certificate, see below |
 
 The mail ports are published by Docker directly and never pass through the
-HTTP proxy, in either setup.
+HTTP proxy.
 
 | Port | Used by | Protocol |
 | :--- | :--- | :--- |
@@ -330,9 +425,7 @@ curl -fsSL https://reloop.sh/install.sh -o install.sh
 sudo bash install.sh --admin-key='your-long-random-key'
 ```
 
-`RELOOP_ADMIN_EMAIL` is only the TLS contact address; it does not preselect or
-create the administrator account. Self-host setup uses a password, not an
-emailed code. Reloop Cloud's one-time-code sign-in is unrelated and unchanged.
+Self-host setup uses a password, not an emailed code. Reloop Cloud's one-time-code sign-in is unrelated and unchanged.
 
 If the setup flow is unavailable after an account already exists,
 `apps/backend/admin/scripts/promote-admin.ts` remains available as a
@@ -350,9 +443,9 @@ The installer keeps both values across re-runs, so an update will not reopen
 registration. See [Closing registration](/docs/setup/backend/auth#closing-registration).
 
 If sign-in succeeds but the dashboard then answers `401` on every protected
-page, the services cannot reach the auth service over your public origin. Set
-`AUTH_INTERNAL_BASE_URL=http://auth:8000` in `/opt/reloop/.env` and run
-`reloop restart`. See [session validation between
+page, the services cannot reach the auth service. Check that
+`AUTH_INTERNAL_BASE_URL=http://auth:8000` is set in `/opt/reloop/.env` (the
+installer's default) and run `reloop restart`. See [session validation between
 services](/docs/setup/backend/auth#session-validation-between-services).
 
 ---
@@ -375,12 +468,10 @@ command.
 | `RELOOP_VERSION` | Image tag deployed for every service |
 | `RELOOP_DOMAIN` | Dashboard and API hostname |
 | `RELOOP_TRACKING_HOST` / `RELOOP_INBOUND_HOST` | `link.` and `inbound.` hostnames, derived from `RELOOP_DOMAIN` |
-| `RELOOP_ADMIN_EMAIL` | Let's Encrypt contact address only |
 | `RELOOP_PUBLIC_IP` | Address printed in the DNS records and SPF |
-| `RELOOP_HTTPS` | Whether Reloop is reached over `https://` |
-| `RELOOP_EXTERNAL_PROXY` / `RELOOP_PROXY_PORT` | Run behind your own proxy, and the local port it forwards to |
+| `RELOOP_HTTPS` | Whether your reverse proxy serves Reloop over `https://` |
+| `RELOOP_BIND_ADDRESS` | Address the HTTP services publish their ports on (default `127.0.0.1`). See [Reverse proxy routes](#reverse-proxy-routes) |
 | `BASE_URL` / `TRACKING_BASE_URL` | Public origins used in links and emails, generated from the values above |
-| `RELOOP_SITE_ADDRESS` / `RELOOP_TRACKING_SITE_ADDRESS` | Site addresses for the bundled Caddy, generated |
 | `POSTGRES_*`, `REDIS_PASSWORD`, `BETTER_AUTH_SECRET`, `RELOOP_INTERNAL_SECRET`, `TRACKING_SECRET`, `PREFERENCES_SECRET`, `WEBHOOK_ENCRYPTION_KEY` | Generated once and kept across re-runs. Back them up with the file and don't replace them by hand |
 | `SETUP_MODE` / `ADMIN_SETUP_KEY_FILE` | First-run setup state and the setup key path inside the auth container |
 | `DISABLE_SIGNUP` / `DISABLE_ORG_CREATION` | Close registration and organization creation |
@@ -410,7 +501,7 @@ reloop update
 This pulls the images for `RELOOP_VERSION`, dumps the database to
 `/opt/reloop/backups/pre-migration-<timestamp>.sql.gz`, applies the schema and
 recreates the containers that changed. It does not touch
-`docker-compose.yml`, the `Caddyfile` or the `reloop` command. To pick up
+`docker-compose.yml` or the `reloop` command. To pick up
 changes to those as well, re-run the install command and choose to redeploy with
 the existing configuration.
 
@@ -444,7 +535,6 @@ Every prompt has an environment variable, so the installer can run without a ter
 curl -fsSL https://reloop.sh/install.sh | sudo \
   RELOOP_NONINTERACTIVE=true \
   RELOOP_DOMAIN=reloop.example.com \
-  RELOOP_ADMIN_EMAIL=admin@example.com \
   RELOOP_PUBLIC_IP=203.0.113.10 \
   bash
 ```
@@ -453,12 +543,10 @@ curl -fsSL https://reloop.sh/install.sh | sudo \
 | :--- | :--- |
 | `RELOOP_NONINTERACTIVE` | Never prompt; fail if a required value is missing |
 | `RELOOP_DOMAIN` | Primary hostname |
-| `RELOOP_ADMIN_EMAIL` | TLS contact email |
 | `RELOOP_ADMIN_SETUP_KEY` | Optional administrator setup key override; equivalent to `--admin-key=` |
 | `RELOOP_DB_NAME` / `RELOOP_DB_USER` | Database name and role |
-| `RELOOP_HTTPS` | `yes` or `no`. Behind your own proxy, whether that proxy serves HTTPS |
-| `RELOOP_EXTERNAL_PROXY` | `yes` to run behind your own reverse proxy instead of taking `80` and `443` |
-| `RELOOP_PROXY_PORT` | Local port your proxy forwards to (default `8080`) |
+| `RELOOP_HTTPS` | `yes` or `no`: whether your reverse proxy serves Reloop over HTTPS |
+| `RELOOP_BIND_ADDRESS` | Address the HTTP services publish their ports on (default `127.0.0.1`) |
 | `RELOOP_S3` | `yes` to configure object storage, `no` to disable file uploads |
 | `RELOOP_S3_ENDPOINT` / `RELOOP_S3_ACCESS_KEY` / `RELOOP_S3_SECRET_KEY` | Object storage credentials |
 | `RELOOP_S3_BUCKET` / `RELOOP_S3_REGION` | Bucket and region |

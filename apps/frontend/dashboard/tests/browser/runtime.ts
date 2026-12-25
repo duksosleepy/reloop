@@ -1,4 +1,4 @@
-const DEFAULT_DASHBOARD_BASE_URL = "https://local.reloop.sh/dashboard";
+const DEFAULT_DASHBOARD_BASE_URL = "http://localhost:3000/dashboard";
 
 export function normalizeDashboardBaseURL(value: string) {
 	const url = new URL(value);

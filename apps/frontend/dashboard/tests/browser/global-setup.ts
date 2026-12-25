@@ -9,10 +9,6 @@ export default async function globalSetup() {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 10_000);
 
-	// Local mkcert certs for https://local.reloop.sh
-	const previousTls = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-	process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-
 	try {
 		const response = await fetch(loginURL, {
 			signal: controller.signal,
@@ -30,11 +26,12 @@ export default async function globalSetup() {
 				`(${reason}).`,
 				"",
 				"Start the local stack first:",
-				"  1. local/bootstrap.sh  (Caddy, Postgres, Redis, …)",
+				"  1. local/bootstrap.sh  (Postgres, Redis, …)",
 				"  2. bun run be:auth:dev",
 				"  3. bun run fe:dashboard:dev",
+				"  4. bun run fe:web:dev  (serves http://localhost:3000 and routes /dashboard and /api/*)",
 				"",
-				"Then open https://local.reloop.sh/dashboard/login",
+				"Then open http://localhost:3000/dashboard/login",
 				"Override base URL with DASHBOARD_E2E_BASE_URL if needed.",
 			].join("\n"),
 		);

@@ -61,7 +61,7 @@ bun setup
 bun dev
 ```
 
-Or `bun setup --start` to bootstrap and start the stack in one go. Prerequisites: Bun v1.3+, Docker Desktop, and [mkcert](https://github.com/FiloSottile/mkcert) for local TLS.
+Or `bun setup --start` to bootstrap and start the stack in one go. Prerequisites: Bun v1.3+ and Docker Desktop. The stack runs at `http://localhost:3000`; no hosts entry, TLS certificate or reverse proxy is needed.
 
 See [reloop.sh/docs/setup](https://reloop.sh/docs/setup) for the full walkthrough including manual steps, port references, per-service setup, and environment configuration.
 

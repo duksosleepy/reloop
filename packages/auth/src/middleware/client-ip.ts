@@ -11,10 +11,10 @@ import { isIP } from "node:net";
  *    Only set this when the origin accepts traffic from Cloudflare alone
  *    (firewall or authenticated origin pulls): otherwise anyone can send the
  *    header and pick their own IP.
- * 2. Otherwise `x-forwarded-for`, counted from the right: our edge proxy
- *    appends (Traefik) or overwrites (Caddy, `header_up X-Forwarded-For
- *    {remote}`) the address it saw, so the right-most entry is the one we can
- *    trust and anything to its left was written by the client.
+ * 2. Otherwise `x-forwarded-for`, counted from the right: the edge proxy
+ *    appends the address it saw (Traefik, Nginx `$proxy_add_x_forwarded_for`)
+ *    or overwrites the header with it, so the right-most entry is the one we
+ *    can trust and anything to its left was written by the client.
  *    `TRUSTED_PROXY_HOPS` (default 1) is the number of proxies in front of the
  *    service; the client is the entry that many places from the right (the
  *    left-most one when the header is shorter). `0` ignores the header.

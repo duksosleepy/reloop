@@ -34,13 +34,12 @@ The Reloop stack consists of **20 application services** (3 frontends, 17 backen
 * **`inbound`**: Inbound MX SMTP processing receiver using KumoMTA.
 * **`spam`**: Anti-spam scoring backend using Rspamd (called by inbound over HTTP).
 
-### 3. Supporting Infrastructure (6)
+### 3. Supporting Infrastructure (5)
 * **PostgreSQL**: Stores persistent relational data, email delivery logs, and activity logs.
 * **Redis**: Coordinates task queues for BullMQ worker threads.
 * **MinIO**: S3-compliant file storage.
 * **NATS JetStream**: Real-time event broker.
 * **Mailpit**: SMTP sandbox mail catcher.
-* **Caddy**: High-performance reverse proxy and automatic SSL manager.
 
 ---
 

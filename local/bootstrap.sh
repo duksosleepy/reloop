@@ -2,29 +2,24 @@
 set -euo pipefail
 
 # Reloop local one-command setup.
-# Usage: bun setup [--start] [--force] [--skip-docker] [--skip-hosts] [--skip-tls]
+# Usage: bun setup [--start] [--force] [--skip-docker]
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 COMPOSE_FILE="local/docker-compose.yml"
-CERT_DIR="$ROOT/local/certs"
-CERT_FILE="$CERT_DIR/local.reloop.sh.pem"
-KEY_FILE="$CERT_DIR/local.reloop.sh-key.pem"
 
 START=0
 FORCE=0
 SKIP_DOCKER=0
-SKIP_HOSTS=0
-SKIP_TLS=0
 
 for arg in "$@"; do
   case "$arg" in
     --start) START=1 ;;
     --force) FORCE=1 ;;
     --skip-docker) SKIP_DOCKER=1 ;;
-    --skip-hosts) SKIP_HOSTS=1 ;;
-    --skip-tls) SKIP_TLS=1 ;;
+    # Accepted for old scripts; there is no hosts entry or TLS cert any more.
+    --skip-hosts | --skip-tls) ;;
     -h|--help)
       cat <<'EOF'
 Reloop local setup
@@ -36,8 +31,6 @@ Options:
   --start         Start the full stack with bun dev after setup
   --force         Re-run bun install even if node_modules exists
   --skip-docker   Skip docker compose up and db:push
-  --skip-hosts    Skip /etc/hosts entry
-  --skip-tls      Skip mkcert TLS generation (certs must already exist)
   -h, --help      Show this help
 EOF
       exit 0
@@ -50,7 +43,7 @@ EOF
 done
 
 step=0
-total=8
+total=6
 
 next() {
   step=$((step + 1))
@@ -65,28 +58,15 @@ ok() { echo "  ✓ $1"; }
 warn() { echo "  ! $1"; }
 fail() { echo "  ✗ $1" >&2; exit 1; }
 
-require_certs() {
-  if [ ! -f "$CERT_FILE" ] || [ ! -f "$KEY_FILE" ]; then
-    fail "TLS certs missing at local/certs/local.reloop.sh.pem (and -key.pem).
-    Generate them with mkcert, or re-run without --skip-tls:
-      brew install mkcert   # macOS
-      mkcert -install
-      mkdir -p local/certs
-      mkcert -cert-file local/certs/local.reloop.sh.pem \\
-        -key-file local/certs/local.reloop.sh-key.pem \\
-        local.reloop.sh \"*.local.reloop.sh\""
-  fi
-}
-
 echo ""
 echo "Reloop local setup"
-echo "This will prepare https://local.reloop.sh for end-to-end development."
+echo "This will prepare http://localhost:3000 for end-to-end development."
 echo ""
 
 # ---------------------------------------------------------------------------
 # 1. Prerequisites
 # ---------------------------------------------------------------------------
-next "Check prerequisites (Bun + Docker + mkcert)"
+next "Check prerequisites (Bun + Docker)"
 
 if ! command -v bun >/dev/null 2>&1; then
   fail "Bun is not installed. Install from https://bun.sh/get (v1.3.0+), then re-run bun setup."
@@ -125,61 +105,8 @@ if [ "$SKIP_DOCKER" -eq 0 ]; then
   ok "Docker daemon is running"
 fi
 
-if [ "$SKIP_TLS" -eq 0 ]; then
-  if ! command -v mkcert >/dev/null 2>&1; then
-    fail "mkcert is required to generate local TLS certs.
-    Install:
-      macOS:  brew install mkcert
-      Linux:  see https://github.com/FiloSottile/mkcert#installation
-    Then re-run bun setup."
-  fi
-  ok "mkcert found"
-else
-  info "mkcert check skipped (--skip-tls); verifying existing certs…"
-  require_certs
-  ok "Existing TLS certs found"
-fi
-
 # ---------------------------------------------------------------------------
-# 2. Hosts
-# ---------------------------------------------------------------------------
-next "Map local.reloop.sh in /etc/hosts"
-
-if [ "$SKIP_HOSTS" -eq 1 ]; then
-  info "Skipped (--skip-hosts)"
-elif grep -Eq '^[[:space:]]*127\.0\.0\.1[[:space:]]+local\.reloop\.sh([[:space:]]|$)' /etc/hosts 2>/dev/null; then
-  ok "Hosts entry already present"
-else
-  info "Adding 127.0.0.1 local.reloop.sh (may prompt for sudo)"
-  if echo "127.0.0.1 local.reloop.sh" | sudo tee -a /etc/hosts >/dev/null; then
-    ok "Hosts entry added"
-  else
-    fail "Could not update /etc/hosts. Add this line manually, then re-run: 127.0.0.1 local.reloop.sh"
-  fi
-fi
-
-# ---------------------------------------------------------------------------
-# 3. TLS
-# ---------------------------------------------------------------------------
-next "Ensure local TLS certs for Caddy (mkcert)"
-
-if [ "$SKIP_TLS" -eq 1 ]; then
-  info "Skipped generation (--skip-tls)"
-  require_certs
-  ok "Using existing certs in local/certs/"
-elif [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ]; then
-  ok "TLS certs already exist in local/certs/"
-else
-  mkdir -p "$CERT_DIR"
-  info "Installing local CA (may prompt for sudo)…"
-  mkcert -install
-  info "Generating cert for local.reloop.sh and *.local.reloop.sh…"
-  mkcert -cert-file "$CERT_FILE" -key-file "$KEY_FILE" local.reloop.sh "*.local.reloop.sh"
-  ok "TLS certs written to local/certs/"
-fi
-
-# ---------------------------------------------------------------------------
-# 4. Dependencies
+# 2. Dependencies
 # ---------------------------------------------------------------------------
 next "Install workspace dependencies"
 
@@ -192,7 +119,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Environment files
+# 3. Environment files
 # ---------------------------------------------------------------------------
 next "Populate .env files from .env.dev templates"
 
@@ -200,24 +127,24 @@ bash "$ROOT/local/setup.sh"
 ok "Environment files ready"
 
 # ---------------------------------------------------------------------------
-# 6. Docker
+# 4. Docker
 # ---------------------------------------------------------------------------
 next "Start Docker infrastructure"
 
 if [ "$SKIP_DOCKER" -eq 1 ]; then
   info "Skipped (--skip-docker)"
 else
-  info "Starting Docker services (Postgres, Redis, Caddy, Mailpit, SMTP, inbound, …)…"
+  info "Starting Docker services (Postgres, Redis, Mailpit, SMTP, inbound, …)…"
   if ! bun docker:up; then
     fail "Docker services failed to start.
-    Free conflicting ports (80, 443, 25, 465, 587, 5432, 6379, 9010, 4222) and re-run.
+    Free conflicting ports (25, 465, 587, 5432, 6379, 9010, 4222) and re-run.
     See: https://reloop.sh/docs/setup/port"
   fi
   ok "Containers started"
 fi
 
 # ---------------------------------------------------------------------------
-# 7. Wait for Postgres
+# 5. Wait for Postgres
 # ---------------------------------------------------------------------------
 next "Wait for Postgres to become healthy"
 
@@ -237,7 +164,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 8. Database schema
+# 6. Database schema
 # ---------------------------------------------------------------------------
 next "Apply database schema (bun db:push)"
 
@@ -256,15 +183,17 @@ echo "=================================================="
 echo "Setup complete"
 echo "=================================================="
 echo ""
-echo "  App:        https://local.reloop.sh"
-echo "  Dashboard:  https://local.reloop.sh/dashboard"
-echo "  Docs:       https://local.reloop.sh/docs"
-echo "  Console:    https://local.reloop.sh/console"
+echo "  App:        http://localhost:3000"
+echo "  Dashboard:  http://localhost:3000/dashboard"
+echo "  Docs:       http://localhost:3000/docs"
+echo "  Console:    http://localhost:3000/console"
+echo "  API:        http://localhost:3000/api/<service>  (or each service's own port)"
 echo "  Mailpit:    http://localhost:8025"
 echo "  MinIO:      http://localhost:9001  (reloop / reloop123)"
 echo ""
 echo "  Local OTP for signup/login: 888888"
-echo "  Use https://local.reloop.sh (not localhost) so auth cookies work."
+echo "  The web dev server on :3000 routes /dashboard, /docs, /console and /api/*"
+echo "  to the other services, so keep it running (bun dev starts everything)."
 echo ""
 
 if [ "$START" -eq 1 ]; then

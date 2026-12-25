@@ -66,7 +66,7 @@ impl Config {
 		Self {
 			port: env_parse("PORT", 8023),
 			nats_url: env_or("NATS_URL", "nats://localhost:4222"),
-			base_url: env_or("BASE_URL", "https://local.reloop.sh"),
+			base_url: env_or("BASE_URL", "http://localhost:3000"),
 			redis_url: env_or("REDIS_URL", "redis://:reloop123@localhost:6379"),
 			pg_url: env_or(
 				"PG_URL",
@@ -90,11 +90,11 @@ impl Config {
 			},
 			billing_success_url: env_or(
 				"BILLING_SUCCESS_URL",
-				"https://local.reloop.sh/dashboard/settings/billing?checkout=success",
+				"http://localhost:3000/dashboard/settings/billing?checkout=success",
 			),
 			billing_return_url: env_or(
 				"BILLING_RETURN_URL",
-				"https://local.reloop.sh/dashboard/settings/billing",
+				"http://localhost:3000/dashboard/settings/billing",
 			),
 		}
 	}

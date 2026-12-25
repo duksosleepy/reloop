@@ -6,7 +6,7 @@ description: Monorepo layout and technology stack.
 
 Reloop is a Bun monorepo with Next.js frontends, ElysiaJS microservices, shared packages, and Docker infrastructure.
 
-Local URL: `https://local.reloop.sh`. Bootstrap with [`bun setup`](/docs/setup).
+Local URL: `http://localhost:3000`. Bootstrap with [`bun setup`](/docs/setup).
 
 
 ## Structure
@@ -17,7 +17,7 @@ reloop/
 │   ├── backend/         # ElysiaJS APIs + KumoMTA (smtp, inbound)
 │   └── frontend/        # web, dashboard, docs, links, console
 ├── packages/            # @reloop/ui, @reloop/db, @reloop/bus, …
-└── local/               # Docker Compose, Caddy, TLS, bun setup
+└── local/               # Docker Compose, TLS certs, bun setup
 ```
 
 | Path | Role |
@@ -25,7 +25,7 @@ reloop/
 | `apps/frontend/*` | Product UI and docs sites |
 | `apps/backend/*` | HTTP APIs and mail edge |
 | `packages/*` | Shared libraries |
-| `local/` | Compose stack, Caddy, [`bun setup`](/docs/setup) |
+| `local/` | Compose stack, [`bun setup`](/docs/setup) |
 
 
 ## Frontend apps
@@ -106,7 +106,7 @@ Stack: [ElysiaJS](https://elysiajs.com/), [Better Auth](https://www.better-auth.
 
 ## Data & infrastructure
 
-Started by `bun docker:up` (Postgres, Redis, Caddy, Mailpit, MinIO, NATS, spam, SMTP, inbound).
+Started by `bun docker:up` (Postgres, Redis, Mailpit, MinIO, NATS, spam, SMTP, inbound). There is no reverse proxy: the web dev server on `3000` routes to the other services, see [Local gateway](/docs/setup/port#local-gateway).
 
 <CardGroup cols={2}>
   <Card icon="database" title="PostgreSQL" href="https://www.postgresql.org/">
@@ -123,9 +123,6 @@ Started by `bun docker:up` (Postgres, Redis, Caddy, Mailpit, MinIO, NATS, spam, 
   </Card>
   <Card icon="share-nodes" title="NATS" href="https://nats.io/">
     Event bus (`4222`)
-  </Card>
-  <Card icon="globe" title="Caddy" href="https://caddyserver.com/">
-    TLS proxy for `local.reloop.sh`
   </Card>
   <Card icon="mail-single" title="Mailpit">
     Captured mail UI at `http://localhost:8025`

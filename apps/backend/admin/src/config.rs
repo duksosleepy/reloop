@@ -57,7 +57,7 @@ pub const PROTECTED_PATH_PREFIX: &str = "/api/admin/v1/";
 
 impl Config {
 	pub fn from_env() -> Self {
-		let base_url = env_or("BASE_URL", "https://local.reloop.sh");
+		let base_url = env_or("BASE_URL", "http://localhost:3000");
 		let console_base_url = env_opt("CONSOLE_BASE_URL")
 			.or_else(|| env_opt("BASE_URL"))
 			.unwrap_or_else(|| "https://reloop.sh".to_string());

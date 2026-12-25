@@ -2,10 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 import { dashboardBaseURL } from "./tests/browser/runtime";
 
 /**
- * Auth E2E targets the real local stack (Caddy + dashboard + auth).
- * Cookies only work on https://local.reloop.sh, not bare localhost:3001.
+ * Auth E2E targets the real local stack through the web dev server, which
+ * routes http://localhost:3000/dashboard and /api/* to the dashboard and the
+ * APIs. Bare localhost:3001 has no /api routes, so sign-in fails there.
  *
- * Prerequisites: local/bootstrap, be:auth:dev, fe:dashboard:dev
+ * Prerequisites: local/bootstrap, fe:web:dev, be:auth:dev, fe:dashboard:dev
  * See tests/browser/README.md
  */
 export default defineConfig({
@@ -26,8 +27,6 @@ export default defineConfig({
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 		video: "retain-on-failure",
-		// Local mkcert certs for local.reloop.sh
-		ignoreHTTPSErrors: true,
 	},
 	projects: [
 		{

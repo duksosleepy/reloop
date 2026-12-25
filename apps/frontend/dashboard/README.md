@@ -18,7 +18,7 @@ bun run dev
 ```
 
 Dev server: [http://localhost:3001/dashboard/](http://localhost:3001/dashboard/)
-Via Caddy: [https://local.reloop.sh/dashboard/](https://local.reloop.sh/dashboard/)
+Via the local gateway (web dev server, routes `/api/*` too): [http://localhost:3000/dashboard/](http://localhost:3000/dashboard/)
 
 ## Auth routes (current)
 
@@ -153,7 +153,7 @@ bun run test:browser:ui
 
 ## Browser E2E (Playwright)
 
-Real flows against the local stack (`https://local.reloop.sh`). Requires Caddy, `be:auth:dev` (with `DEFAULT_OTP=888888`), this app's dev server, and **api-key** for onboarding step 4.
+Real flows against the local stack (`http://localhost:3000`). Requires the web dev server (`fe:web:dev`, the local gateway), `be:auth:dev` (with `DEFAULT_OTP=888888`), this app's dev server, and **api-key** for onboarding step 4.
 
 ```bash
 bunx playwright install chromium   # once
